@@ -1,14 +1,20 @@
-# Welcome to your Lovable project
+# Bus & Truck Creator
+
+te mandei algumas fotos que gerei no gemini. mas la ta dando muito ruim. errando muito quero começar a gerat aqui contigo.
+
+Preciso gerar imagens de onibus, de dois andares de fretamento, com a logo da SS. 
+Preciso gerar de caminhões de carga
+Onibus urbano
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/1bbb7de7-12da-416a-8d72-789b68acbf49).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +26,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
