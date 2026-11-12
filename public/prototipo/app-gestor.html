@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SS Cockpit do Gestor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: desktop = phone frame + screen index; phone = app full screen. Model A "Cockpit": instrument-cluster numbers, light + dark. */
+:root{
+  color-scheme:light;
+  --bg:#eef2f8; --card:#ffffff; --card2:#e1e8f1; --line:#d9e1ec; --fg:#14233b; --mut:#66758d;
+  --nav:#ffffff; --tick:#b9c5d6; --critfg:#c43c3c; --warn:#b07f22; --stage:#dfe5ee; --stage-fg:#1b2a40; --stage-mut:#5d6b82;
+  --map-land:#e9eee4; --map-road:#ffffff; --map-road2:#d3dacb; --map-water:#c6e2ee; --map-label:#8794a6;
+  --cyan:#32A9D9; --green:#7FBF50; --blue:#2651A6; --navy:#20448C; --crit:#d24b4b; --maint:#e0782a;
+  --shadow:0 6px 20px #14233b14;
+  --f-ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-num:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+}
+body[data-mode="dark"]{
+  color-scheme:dark;
+  --bg:#0c1627; --card:#132339; --card2:#1a2d48; --line:#22385a; --fg:#eaf1fb; --mut:#8fa1bc;
+  --nav:#0a1322; --tick:#3a5274; --critfg:#ff8b8b; --warn:#e3ab3f; --stage:#070c15; --stage-fg:#e6ecf6; --stage-mut:#94a2b9;
+  --map-land:#142033; --map-road:#24344e; --map-road2:#19273c; --map-water:#11304a; --map-label:#6f80a0;
+  --shadow:0 6px 20px #00000055;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--stage);color:var(--stage-fg);font-family:var(--f-ui);font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,[data-pin]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+svg{display:block}
+
+/* ---------- stage ---------- */
+.stage{min-height:100%;display:flex;align-items:center;justify-content:center;gap:56px;padding-block:32px;flex-wrap:wrap}
+.brief{max-width:320px;display:flex;flex-direction:column;gap:16px}
+.brief small{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--cyan)}
+.brief h1{font-family:var(--f-num);font-size:36px;line-height:1.02;font-weight:700;text-wrap:balance}
+.brief p{color:var(--stage-mut);line-height:1.6;font-size:13px}
+.jump{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line);padding-top:12px}
+.jump button{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--stage-mut);text-align:left}
+.jump button:hover{color:var(--stage-fg)}
+.jump button[aria-current="true"]{background:var(--card);color:var(--stage-fg);box-shadow:inset 3px 0 0 var(--cyan)}
+.modes{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--line);width:max-content}
+.modes button{padding:8px 14px;border-radius:9px;font-size:13px;font-weight:700;color:var(--stage-mut);display:flex;gap:6px;align-items:center}
+.modes button[aria-pressed="true"]{background:var(--card);color:var(--stage-fg)}
+.phone{width:390px;height:812px;border-radius:52px;background:#05080e;padding:11px;box-shadow:0 30px 60px #0000003a;flex:none;position:relative}
+.phone::before{content:"";position:absolute;top:21px;left:50%;transform:translateX(-50%);width:108px;height:30px;border-radius:20px;background:#05080e;z-index:60}
+.screen{width:100%;height:100%;border-radius:42px;overflow:hidden;background:var(--bg);color:var(--fg);position:relative;display:flex;flex-direction:column}
+.statusbar{height:50px;flex:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 6px;font-weight:600;font-size:14px;background:var(--bg)}
+@media (max-width:760px){
+  body{padding-left:0;padding-right:0;background:var(--bg)}
+  .stage{display:block;padding:0;height:100%}
+  .brief{display:none}
+  .phone{width:100%;height:100%;border-radius:0;padding:0;background:none;box-shadow:none}
+  .phone::before,.statusbar{display:none}
+  .screen{border-radius:0}
+}
+.screen,.screen *{transition:background-color .25s,border-color .25s,color .25s}
+@media (prefers-reduced-motion:reduce){.screen,.screen *{transition:none}}
+
+/* ---------- app ---------- */
+.view{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;position:relative}
+.view::-webkit-scrollbar{display:none}
+.head{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;align-items:center;gap:10px;padding:8px 18px 8px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.brand i{width:28px;height:28px;border-radius:50%;background:conic-gradient(var(--green),var(--cyan),var(--blue),var(--green));display:grid;place-items:center}
+.brand i span{width:22px;height:22px;border-radius:50%;background:var(--navy);display:grid;place-items:center;color:#fff;font:italic 800 10px/1 var(--f-ui)}
+.brand em{color:var(--cyan);font-style:italic}
+.head h2{font-size:17px;font-weight:700}
+.head .sub{font-size:11.5px;color:var(--mut)}
+.hb{width:40px;height:40px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;position:relative;color:var(--mut);flex:none}
+.hb .dot{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--crit);border:2px solid var(--card)}
+.right{margin-left:auto;display:flex;gap:8px}
+.pad{padding:4px 18px 22px;display:flex;flex-direction:column;gap:14px}
+.greet{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut)}
+.greet b{color:var(--fg);font-weight:600}
+.live{display:flex;align-items:center;gap:6px}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px #7fbf5033}
+.sec{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;color:var(--mut);letter-spacing:.08em;font-weight:600;margin-top:6px}
+.sec button{color:var(--cyan);letter-spacing:0;font-weight:600;font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+
+.gauge{position:relative;margin-top:-4px}
+.gauge .c{position:absolute;left:0;right:0;top:64px;text-align:center}
+.gauge .c b{font-size:60px;line-height:.9;display:block;font-weight:700}
+.gauge .c small{font-size:12px;color:var(--mut)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:-10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 11px 9px;text-align:left}
+.tile small{font-size:11px;color:var(--mut);display:flex;align-items:center;gap:5px}
+.tile b{font-size:27px;display:block;line-height:1.1;margin-top:3px;font-weight:700}
+.dotc{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.d-mov{background:var(--green)} .d-stop{background:var(--cyan)} .d-off{background:var(--mut)} .d-maint{background:var(--maint)}
+
+.crit{width:100%;text-align:left;border-radius:14px;padding:12px;background:linear-gradient(90deg,#d24b4b2e,#d24b4b0a);border:1px solid #d24b4b66;display:flex;gap:10px;align-items:center}
+.crit .ic{width:36px;height:36px;border-radius:10px;background:var(--crit);display:grid;place-items:center;color:#fff;flex:none}
+.crit strong{font-size:13.5px;display:block}
+.crit small{font-size:11.5px;color:var(--mut)}
+.crit .sp{margin-left:auto;font-size:26px;color:var(--critfg);font-weight:700;white-space:nowrap}
+.crit .sp small{font-size:11px}
+
+.kp{padding:13px 14px;display:grid;grid-template-columns:1fr 1fr;gap:14px 14px}
+.kp small{font-size:11px;color:var(--mut);display:block}
+.kp b{font-size:28px;font-weight:700;line-height:1.15}
+.kp b em{font-style:normal;font-size:13px;color:var(--mut);margin-left:2px;font-family:var(--f-ui);font-weight:500}
+.up{font-size:11px;color:var(--green);font-weight:600}
+body:not([data-mode="dark"]) .up{color:#4c9854}
+.dn{font-size:11px;color:var(--critfg);font-weight:600}
+.wn{font-size:11px;color:var(--warn);font-weight:600}
+.bar{height:6px;border-radius:3px;background:var(--card2);margin-top:6px;position:relative}
+.bar span{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--green)}
+.bar i{position:absolute;top:-3px;width:2px;height:12px;background:var(--fg)}
+.spark{height:36px;width:100%;margin-top:4px}
+
+.vlist{display:flex;flex-direction:column;gap:8px}
+.v{display:flex;align-items:center;gap:11px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px;width:100%;text-align:left}
+.v .st{width:4px;align-self:stretch;border-radius:2px;flex:none}
+.v .vi{width:38px;height:38px;border-radius:10px;background:var(--card2);color:var(--cyan);display:grid;place-items:center;flex:none}
+.v .t{min-width:0;flex:1}
+.v strong{font-size:13.5px;display:block}
+.v small{font-size:11.5px;color:var(--mut);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v .sp{text-align:right;flex:none}
+.v .sp b{font-size:26px;line-height:1;display:block;font-weight:700}
+.v .sp small{font-size:10.5px}
+.selma-card{display:flex;gap:12px;align-items:center;padding:12px 14px;width:100%;text-align:left}
+.selma-card img{width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:top;background:#fff;border:2px solid var(--cyan);flex:none}
+.selma-card p{font-size:12.5px;line-height:1.5;color:var(--mut)}
+.selma-card p b{color:var(--fg)}
+.selma-card strong{font-size:11px;letter-spacing:.08em;color:var(--cyan);display:block;margin-bottom:2px}
+
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;font-weight:600;white-space:nowrap}
+.chip .num{color:var(--mut);font-size:14px}
+.chip[aria-pressed="true"]{background:var(--cyan);border-color:var(--cyan);color:#06121f}
+.chip[aria-pressed="true"] .num{color:#06121f}
+.search{display:flex;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:14px;height:46px;padding:0 13px;color:var(--mut)}
+.search input{border:0;background:none;font:inherit;font-size:13.5px;color:var(--fg);flex:1;min-width:0;outline:none}
+.search input::placeholder{color:var(--mut)}
+.empty{padding:22px;text-align:center;color:var(--mut);font-size:13px}
+
+/* map */
+.mapwrap{position:absolute;inset:0;background:var(--map-land)}
+.mapwrap>svg{width:100%;height:100%}
+.map-top{position:absolute;top:10px;left:14px;right:14px;z-index:5;display:flex;flex-direction:column;gap:8px}
+.map-top .search{box-shadow:var(--shadow)}
+.map-top .chip{box-shadow:var(--shadow)}
+.zoom{position:absolute;right:14px;top:128px;z-index:5;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:42px;height:42px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:20px;font-weight:600;box-shadow:var(--shadow)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:8px 16px 16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px #0000002a}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto}
+.minis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mini{background:var(--card2);border-radius:12px;padding:8px 6px;text-align:center}
+.mini b{display:block;font-size:22px;line-height:1.05;font-weight:700}
+.mini small{font-size:10.5px;color:var(--mut)}
+.two{display:flex;gap:8px}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;border-radius:12px;background:var(--cyan);color:#06121f;font-weight:700;font-size:13px}
+.btn.ghost{background:var(--card2);color:var(--fg)}
+.btn.sm{flex:none;height:34px;padding:0 12px;font-size:12px;border-radius:10px}
+[data-pin]{cursor:pointer;outline:none}
+
+/* detail */
+.dhead{display:flex;align-items:center;gap:12px}
+.plate{display:inline-flex;flex-direction:column;border-radius:6px;overflow:hidden;border:2px solid var(--fg);background:#fff;color:#111;flex:none}
+.plate span{background:#1d4fb0;color:#fff;font-size:7.5px;font-weight:700;letter-spacing:.14em;text-align:center;padding:1px 0}
+.plate b{font-family:var(--f-num);font-size:21px;letter-spacing:.05em;padding:0 9px;line-height:1.2}
+.dhead h2{font-size:18px} .dhead p{font-size:12px;color:var(--mut)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--card2)}
+.speedo{position:relative;padding:6px 10px 0}
+.speedo .r{position:absolute;left:0;right:0;top:86px;text-align:center}
+.speedo .r b{font-size:64px;line-height:.85;font-weight:700;display:block}
+.speedo .r small{font-size:12px;color:var(--mut)}
+.ro{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:-6px}
+.ro div{text-align:center;padding:10px 4px;border-left:1px solid var(--line)}
+.ro div:first-child{border-left:0}
+.ro small{font-size:10.5px;color:var(--mut);display:block}
+.ro b{font-size:22px;font-weight:700}
+.driver{display:flex;align-items:center;gap:12px;padding:14px}
+.av{width:42px;height:42px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--cyan);flex:none}
+.driver .t{flex:1;min-width:0}
+.driver strong{display:block;font-size:14px}
+.driver small{font-size:12px;color:var(--mut);user-select:all}
+.score{font-size:34px;font-weight:700;line-height:1}
+.s-good{color:var(--green)} .s-mid{color:var(--warn)} .s-bad{color:var(--critfg)}
+body:not([data-mode="dark"]) .s-good{color:#4c9854}
+.bands{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:10px 0 7px}
+.bands-l{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.bands-l b{color:var(--fg);font-family:var(--f-num);font-size:14px}
+.tl{padding:14px}
+.tl-row{display:grid;grid-template-columns:46px 12px 1fr;gap:9px;font-size:12.5px;padding-bottom:13px;position:relative}
+.tl-row time{color:var(--mut);font-family:var(--f-num);font-size:14px;font-weight:600}
+.tl-row i{width:8px;height:8px;border-radius:50%;background:var(--cyan);margin-top:5px;position:relative;z-index:1}
+.tl-row.w i{background:var(--warn)}
+.tl-row:not(:last-child)::after{content:"";position:absolute;left:58px;top:13px;bottom:0;width:1px;background:var(--line)}
+
+/* alerts */
+.al{display:flex;gap:11px;padding:13px 13px 13px 12px;border-left:4px solid var(--mut)}
+.al.crit-l{border-left-color:var(--crit)} .al.warn-l{border-left-color:var(--warn)} .al.info-l{border-left-color:var(--cyan)}
+.al.done{opacity:.55;border-left-color:var(--line)}
+.al .b{flex:1;min-width:0}
+.al .top{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut);letter-spacing:.06em;font-weight:700}
+.al.crit-l .sev{color:var(--critfg)} .al.warn-l .sev{color:var(--warn)} .al.info-l .sev{color:var(--cyan)}
+.al strong{display:block;font-size:14px;margin-top:4px}
+.al p{font-size:12px;color:var(--mut);line-height:1.5;margin-top:2px}
+.al .acts{display:flex;gap:8px;margin-top:10px}
+
+/* selma / plan */
+.selma-hero{display:flex;gap:14px;align-items:center;padding:16px}
+.selma-hero img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:top;background:#fff;border:3px solid var(--cyan);flex:none}
+.selma-hero strong{font-size:11px;letter-spacing:.08em;color:var(--cyan)}
+.selma-hero h2{font-size:17px;line-height:1.3;margin-top:3px}
+.saving{display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
+.saving b{font-size:44px;line-height:1;font-weight:700;color:var(--green)}
+body:not([data-mode="dark"]) .saving b{color:#4c9854}
+.saving small{font-size:12px;color:var(--mut);max-width:150px;text-align:right}
+.task{padding:16px;display:flex;flex-direction:column;gap:10px}
+.task.done{border-color:var(--green)}
+.task .tt{display:flex;justify-content:space-between;align-items:center}
+.task .n{font-family:var(--f-num);font-size:24px;font-weight:700;color:var(--cyan)}
+.tag{font-size:10.5px;font-weight:700;padding:4px 8px;border-radius:6px;background:var(--card2);color:var(--cyan)}
+.task h3{font-size:15.5px}
+.task p{font-size:12.5px;color:var(--mut);line-height:1.55}
+.impact{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+.impact small{font-size:11px;color:var(--mut);flex:1}
+.impact b{font-size:22px;font-weight:700}
+.impact b.to{color:var(--green)}
+body:not([data-mode="dark"]) .impact b.to{color:#4c9854}
+.check{display:flex;align-items:center;justify-content:center;gap:7px;height:42px;border-radius:12px;background:var(--card2);font-weight:700;font-size:13px}
+.task.done .check{background:var(--green);color:#06121f}
+.prog{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mut);font-weight:600}
+.prog .tr{flex:1;height:6px;border-radius:3px;background:var(--card2);overflow:hidden}
+.prog .tr span{display:block;height:100%;background:var(--green)}
+
+/* ranking */
+.rank{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line);width:100%;text-align:left}
+.rank:first-child{border-top:0}
+.rank .pos{font-family:var(--f-num);font-size:16px;color:var(--mut);width:14px}
+.rank .av{width:34px;height:34px;font-size:11px}
+.rank strong{font-size:13.5px;display:block}
+.rank small{font-size:11px;color:var(--mut)}
+.rank .score{margin-left:auto;font-size:24px}
+
+/* nav */
+.navbar{flex:none;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--nav);border-top:1px solid var(--line);padding:8px 6px calc(12px + env(safe-area-inset-bottom,0px));position:relative;z-index:30}
+.navbar button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--mut);padding:4px 0;position:relative}
+.navbar button[aria-current="page"]{color:var(--cyan)}
+.navbar .selma{margin-top:-30px}
+.navbar .selma img{width:56px;height:56px;border-radius:50%;object-fit:cover;object-position:top;background:#fff;border:3px solid var(--cyan);box-shadow:0 6px 16px #32a9d955}
+.navbar .selma[aria-current="page"] img{border-color:var(--green)}
+.navbar .badge{position:absolute;top:-4px;left:calc(50% + 14px);background:var(--green);color:#06121f;font-size:9.5px;font-weight:800;border-radius:9px;min-width:17px;height:17px;display:grid;place-items:center;border:2px solid var(--nav)}
+.toast{position:absolute;left:16px;right:16px;bottom:16px;z-index:40;background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 14px;font-size:12.5px;font-weight:600;display:flex;gap:8px;align-items:center;box-shadow:var(--shadow)}
+@media (prefers-reduced-motion:no-preference){.toast{animation:up .2s ease-out}}
+@keyframes up{from{transform:translateY(8px);opacity:.5}}
+.screen-wrap{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <aside class="brief">
+    <small>MODELO A · COCKPIT</small>
+    <h1>App do gestor de frota SS Telemática</h1>
+    <p>Protótipo clicável com todas as telas no modelo Cockpit. O app tem tema claro e escuro: troque aqui ou no ícone de sol/lua no topo do app.</p>
+    <div class="modes" role="group" aria-label="Tema">
+      <button data-mode="light">☀︎ Claro</button><button data-mode="dark">☾ Escuro</button>
+    </div>
+    <nav class="jump" id="jump" aria-label="Telas do protótipo"></nav>
+    <p style="font-size:11.5px">Dados de exemplo, iguais aos do protótipo web. Nenhuma tela está conectada à operação real.</p>
+  </aside>
+
+  <div class="phone">
+    <div class="screen">
+      <div class="statusbar"><span class="num" style="font-size:15px">9:41</span><span style="display:flex;gap:6px;align-items:center">
+        <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" width="3" height="12" rx="1"/></svg>
+        <svg width="26" height="12" viewBox="0 0 26 12" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="22" height="11" rx="3"/><rect x="2.5" y="2.5" width="15" height="7" rx="1.5" fill="currentColor" stroke="none"/><path d="M24.5 4v4" stroke-width="1.5"/></svg></span></div>
+      <div class="screen-wrap"><div class="view" id="view"></div></div>
+      <nav class="navbar" id="nav" aria-label="Navegação do aplicativo"></nav>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+const L={
+ grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+ map:'<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15M9 3.236v15"/>',
+ truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+ bus:'<path d="M8 6v6M15 6v6M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+ gauge:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+ bell:'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ back:'<path d="m15 18-6-6 6-6"/>',
+ chev:'<path d="m9 18 6-6-6-6"/>',
+ alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+ moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+ pin:'<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+ nav:'<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+ fuel:'<line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
+ wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+ signal:'<path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 4v16"/>',
+ activity:'<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+ shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>'
+};
+const ic=(n,s=20,w=2)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${L[n]}</svg>`;
+
+const ST={mov:{l:'Em movimento',d:'d-mov',c:'var(--green)'},stop:{l:'Parado',d:'d-stop',c:'var(--cyan)'},off:{l:'Offline',d:'d-off',c:'var(--mut)'},maint:{l:'Manutenção',d:'d-maint',c:'var(--maint)'}};
+const V=[
+ {id:'SS-1024',plate:'RTH4B28',model:'Mercedes-Benz Actros',driver:'Carlos Oliveira',st:'mov',spd:72,rpm:1350,fuel:64,temp:88,kml:2.9,score:96,g:81,y:15,r:4,km:286,loc:'Rod. Presidente Dutra, km 154',upd:'há 30 s',bus:0,x:286,y:362},
+ {id:'SS-1038',plate:'FJK7D19',model:'Marcopolo Paradiso',driver:'João Silva',st:'mov',spd:64,rpm:1580,fuel:41,temp:91,kml:2.6,score:78,g:58,y:27,r:15,km:212,loc:'Rod. Anhanguera, km 98',upd:'há 30 s',bus:1,x:132,y:205,alert:1},
+ {id:'SS-1042',plate:'GHL2A56',model:'Volvo FH 460',driver:'Mariana Santos',st:'stop',spd:0,rpm:650,fuel:52,temp:84,kml:2.8,score:94,g:79,y:17,r:4,km:94,loc:'Centro de distribuição, Campinas',upd:'há 1 min',bus:0,x:84,y:156},
+ {id:'SS-1056',plate:'BXC9E32',model:'Mercedes-Benz OF 1721',driver:'Pedro Costa',st:'mov',spd:48,rpm:1420,fuel:73,temp:87,kml:3.4,score:89,g:72,y:20,r:8,km:131,loc:'Av. Brasil, São Paulo',upd:'há 30 s',bus:1,x:212,y:440},
+ {id:'SS-1061',plate:'QWE3C87',model:'Scania R 450',driver:'Rafael Lima',st:'maint',spd:0,rpm:0,fuel:35,temp:0,kml:3.0,score:85,g:70,y:22,r:8,km:0,loc:'Oficina central, Jundiaí',upd:'há 3 h',bus:0,x:172,y:282},
+ {id:'SS-1080',plate:'LTR8H02',model:'Volvo B450R',driver:'Marcos Teixeira',st:'off',spd:0,rpm:0,fuel:47,temp:0,kml:2.7,score:82,g:66,y:24,r:10,km:157,loc:'Rod. Castello Branco, km 41',upd:'há 2 h',bus:1,x:104,y:404}
+];
+const COUNT={all:128,mov:86,stop:26,off:16};
+const TASKS=[
+ {t:'Treinar motorista João Silva',d:'Acelerações e frenagens bruscas acima da média da frota.',m:'Eventos de risco',from:'18',to:'8/sem',tag:'Alta prioridade'},
+ {t:'Melhorar a faixa verde de condução',d:'Aumentar o tempo de operação na faixa econômica do motor.',m:'Tempo na faixa verde',from:'62%',to:'75%',tag:'Eficiência'},
+ {t:'Melhorar consumo km/L',d:'Revisar o tempo ocioso e orientar a condução econômica.',m:'Consumo médio',from:'3,2',to:'3,6',tag:'Economia'}
+];
+const ALERTS=[
+ {id:1,sev:'crit',ic:'alert',v:'SS-1038',t:'Excesso de velocidade',d:'97 km/h em trecho de 80 km/h na Rod. Anhanguera.',w:'há 4 min'},
+ {id:2,sev:'crit',ic:'activity',v:'SS-1038',t:'3 frenagens bruscas em 10 min',d:'Ônibus com passageiros, sentido Campinas.',w:'há 9 min'},
+ {id:3,sev:'warn',ic:'fuel',v:'SS-1042',t:'Motor ligado parado há 38 min',d:'Ociosidade no CD Campinas. Cerca de 1,4 L de diesel.',w:'há 12 min'},
+ {id:4,sev:'warn',ic:'signal',v:'SS-1080',t:'Sem sinal há 2 horas',d:'Última posição na Rod. Castello Branco, km 41.',w:'há 2 h'},
+ {id:5,sev:'info',ic:'wrench',v:'SS-1061',t:'Em manutenção',d:'Previsão de liberação hoje às 16h, oficina central de Jundiaí.',w:'há 3 h'}
+];
+
+const S={tab:'home',sub:null,vehicle:null,filter:'all',q:'',sel:'SS-1038',zoom:1,done:[],treated:[],toast:null};
+const $v=document.getElementById('view'),$nav=document.getElementById('nav'),$jump=document.getElementById('jump');
+const by=id=>V.find(v=>v.id===id);
+const fmt=n=>String(n).replace('.',',');
+const sc=s=>s>=88?'s-good':s>=80?'s-mid':'s-bad';
+const ini=n=>n.split(' ').map(w=>w[0]).join('');
+const openA=()=>ALERTS.filter(a=>!S.treated.includes(a.id));
+const plate=p=>p.slice(0,3)+'-'+p.slice(3);
+const mode=()=>document.body.getAttribute('data-mode');
+const vic=v=>ic(v.bus?'bus':'truck',20);
+
+function head(title,sub){
+  const tgl=`<button class="hb" data-toggle aria-label="Trocar tema">${ic(mode()==='dark'?'sun':'moon',19)}</button>`;
+  if(title) return `<header class="head"><button class="hb" data-back aria-label="Voltar">${ic('back',20)}</button><div><h2>${title}</h2>${sub?`<div class="sub">${sub}</div>`:''}</div><div class="right">${tgl}</div></header>`;
+  return `<header class="head"><div class="brand"><i><span>SS</span></i>SS<em>Telemática</em></div><div class="right">${tgl}<button class="hb" data-open="alerts" aria-label="Alertas">${ic('bell',19)}${openA().length?'<span class="dot"></span>':''}</button></div></header>`;
+}
+function tabHead(title,sub){
+  return `<header class="head"><div><h2 style="font-size:22px">${title}</h2>${sub?`<div class="sub">${sub}</div>`:''}</div><div class="right"><button class="hb" data-toggle aria-label="Trocar tema">${ic(mode()==='dark'?'sun':'moon',19)}</button><button class="hb" data-open="alerts" aria-label="Alertas">${ic('bell',19)}${openA().length?'<span class="dot"></span>':''}</button></div></header>`;
+}
+const vrow=v=>`<button class="v" data-vehicle="${v.id}"><span class="st" style="background:${v.alert&&!S.treated.includes(1)?'var(--crit)':ST[v.st].c}"></span><span class="vi">${vic(v)}</span><span class="t"><strong>${v.id} · ${v.model.split(' ').slice(-1)[0]}</strong><small>${v.driver} · ${v.loc}</small></span><span class="sp"><b class="num" ${v.alert&&!S.treated.includes(1)?'style="color:var(--critfg)"':''}>${v.spd}</b><small>${v.st==='mov'?'km/h':ST[v.st].l.toLowerCase()}</small></span></button>`;
+
+/* semicircle path */
+function semi(cx,cy,r,f){const a=Math.PI*(1-f);const x=cx+r*Math.cos(a),y=cy-r*Math.sin(a);return `M${cx-r} ${cy} A${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`}
+
+/* ---------------- screens ---------------- */
+function home(){
+  const crit=openA().filter(a=>a.sev==='crit');
+  const cons=[3.0,3.1,3.05,3.2,3.15,3.3,3.2],mn=2.9,mx=3.7;
+  const pts=cons.map((c,i)=>`${(i/6*150).toFixed(1)},${(34-(c-mn)/(mx-mn)*30).toFixed(1)}`);
+  return head()+`<div class="pad">
+   <div class="greet"><span>Bom dia, <b>Douglas</b></span><span class="live"><i></i>ao vivo · 9:41</span></div>
+   <div class="gauge"><svg viewBox="0 0 300 165" aria-hidden="true">
+     <defs><linearGradient id="ag" x1="0" x2="1"><stop offset="0" stop-color="#7FBF50"/><stop offset="1" stop-color="#32A9D9"/></linearGradient></defs>
+     <path d="${semi(150,150,112,1)}" fill="none" stroke="var(--card2)" stroke-width="16" stroke-linecap="round"/>
+     <path d="${semi(150,150,112,112/128)}" fill="none" stroke="url(#ag)" stroke-width="16" stroke-linecap="round"/>
+     <g stroke="var(--tick)" stroke-width="2">${[0,.25,.5,.75,1].map(f=>{const a=Math.PI*(1-f),c=Math.cos(a),s=Math.sin(a);return `<line x1="${(150+128*c).toFixed(1)}" y1="${(150-128*s).toFixed(1)}" x2="${(150+136*c).toFixed(1)}" y2="${(150-136*s).toFixed(1)}"/>`}).join('')}</g>
+   </svg><div class="c"><b class="num">112</b><small>de 128 veículos em operação</small></div></div>
+   <div class="tiles">
+     ${['mov','stop','off'].map(k=>`<button class="tile" data-fleet="${k}"><small><i class="dotc ${ST[k].d}"></i>${k==='mov'?'Movimento':k==='stop'?'Parados':'Offline'}</small><b class="num">${COUNT[k]}</b></button>`).join('')}
+   </div>
+   ${crit.length?`<button class="crit" data-open="alerts"><span class="ic">${ic('alert',18,2.2)}</span><span><strong>${crit[0].t}</strong><small>SS-1038 · João Silva · Anhanguera${crit.length>1?` · +${crit.length-1}`:''}</small></span><span class="sp num">97<small> km/h</small></span></button>`:''}
+   <div class="sec"><span>INDICADORES · 7 DIAS</span><button data-tab="driving">Condução</button></div>
+   <div class="card kp">
+     <div><small>Consumo médio</small><b class="num">3,2<em>km/L</em></b>
+       <svg class="spark" viewBox="0 0 150 36" preserveAspectRatio="none"><polygon points="0,36 ${pts.join(' ')} 150,36" fill="#32A9D9" opacity=".16"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--cyan)" stroke-width="2"/><circle cx="150" cy="${pts[6].split(',')[1]}" r="3" fill="var(--cyan)"/></svg>
+       <span class="up">▲ 8,4% vs anterior</span></div>
+     <div><small>Condução segura</small><b class="num">92<em>/100</em></b><div class="bar" style="margin-top:14px"><span style="width:92%"></span></div><span class="up" style="display:block;margin-top:10px">▲ 5 pontos</span></div>
+     <div><small>Faixa verde</small><b class="num">62<em>%</em></b><div class="bar"><span style="width:62%"></span><i style="left:75%"></i></div><span class="wn" style="display:block;margin-top:6px">Meta 75%</span></div>
+     <div><small>Distância</small><b class="num">18.456<em>km</em></b><span class="up" style="display:block;margin-top:6px">▲ 12,6%</span></div>
+   </div>
+   <button class="card selma-card" data-tab="selma"><img src="selma.png" alt=""><span><strong>SELMA · AI OPS ADVISER</strong><p>Achei <b>3 oportunidades</b> para economizar até <b>12% de diesel</b> nesta semana.</p></span>${ic('chev',18)}</button>
+   <div class="sec"><span>EM OPERAÇÃO</span><button data-tab="fleet">Ver frota</button></div>
+   <div class="vlist">${V.slice(0,3).map(vrow).join('')}</div>
+  </div>`;
+}
+
+function mapScreen(){
+  const sel=by(S.sel); const z=S.zoom;
+  const list=V.filter(v=>(S.filter==='all'||v.st===S.filter)&&`${v.id} ${v.plate} ${v.driver}`.toLowerCase().includes(S.q.toLowerCase()));
+  const roads=['M212 440 C185 350 150 270 84 150 L50 -10','M220 436 C205 345 175 262 104 140 L80 -10','M212 440 C255 405 300 360 360 315','M212 440 C150 425 95 410 -10 402','M212 440 C230 340 255 210 300 -10','M212 440 C220 500 230 560 240 640'];
+  return `<div class="mapwrap"><svg viewBox="0 0 340 620" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Mapa ilustrativo da região de São Paulo">
+   <g transform="translate(${170-170*z} ${300-300*z}) scale(${z})">
+   <rect x="-200" y="-200" width="740" height="1020" fill="var(--map-land)"/>
+   <path d="M150 520 C190 500 240 510 270 540 C300 570 260 640 200 640 C150 640 120 560 150 520z" fill="var(--map-water)"/>
+   <path d="M20 250 C40 240 70 245 70 262 C70 280 40 284 26 276z" fill="var(--map-water)"/>
+   <g fill="none" stroke-linecap="round">
+    <g stroke="var(--map-road2)" stroke-width="10">${roads.map(d=>`<path d="${d}"/>`).join('')}<circle cx="212" cy="440" r="42"/></g>
+    <g stroke="var(--map-road)" stroke-width="6">${roads.map(d=>`<path d="${d}"/>`).join('')}<circle cx="212" cy="440" r="42"/></g>
+    <path d="M84 156 C120 200 140 240 172 282 S200 380 212 440" stroke="var(--cyan)" stroke-width="3.5" stroke-dasharray="5 5"/>
+   </g>
+   <g font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="var(--map-label)" letter-spacing=".06em">
+    <text x="18" y="132">CAMPINAS</text><text x="186" y="262">JUNDIAÍ</text><text x="232" y="474">SÃO PAULO</text><text x="10" y="388">SOROCABA</text><text x="270" y="300">S. J. CAMPOS</text></g>
+   <g font-family="Inter,system-ui,sans-serif" font-size="8.5" font-style="italic" fill="var(--map-label)">
+    <text transform="translate(146 238) rotate(-62)">Anhanguera</text><text transform="translate(306 342) rotate(-36)">Dutra</text><text transform="translate(40 398) rotate(3)">Castello Branco</text></g>
+   ${list.map(v=>{const on=v.id===S.sel, col=v.alert&&!S.treated.includes(1)?'var(--crit)':ST[v.st].c;return `<g data-pin="${v.id}" tabindex="0" role="button" aria-label="${v.id}, ${ST[v.st].l}">
+     ${on?`<circle cx="${v.x}" cy="${v.y}" r="26" fill="${col}" opacity=".22"/>`:''}
+     <circle cx="${v.x}" cy="${v.y}" r="${on?16:13}" fill="${col}" stroke="var(--card)" stroke-width="3"/>
+     <text x="${v.x}" y="${v.y+4}" text-anchor="middle" font-family="Barlow Semi Condensed,system-ui" font-weight="700" font-size="${on?12:10.5}" fill="#fff">${v.st==='mov'?v.spd:v.st==='stop'?'P':v.st==='maint'?'M':'—'}</text>
+     ${on?`<g transform="translate(${v.x} ${v.y-30})"><rect x="-34" y="-11" width="68" height="21" rx="10.5" fill="var(--fg)"/><text text-anchor="middle" y="4" font-family="Barlow Semi Condensed,system-ui" font-size="12" font-weight="700" fill="var(--bg)">${v.id}</text></g>`:''}
+   </g>`}).join('')}
+   </g></svg>
+   <div class="map-top">
+     <label class="search">${ic('search',17)}<input id="q" value="${S.q}" placeholder="Buscar placa, veículo ou motorista" aria-label="Buscar no mapa"></label>
+     <div class="chips">${chips()}</div>
+   </div>
+   <div class="zoom"><button data-zoom="1" aria-label="Aproximar">+</button><button data-zoom="-1" aria-label="Afastar">−</button></div>
+   ${sel?`<section class="sheet" aria-label="Veículo selecionado"><div class="grab"></div>
+     <div style="display:flex;gap:11px;align-items:center"><span class="v" style="padding:0;border:0;background:none;width:auto"><span class="vi">${vic(sel)}</span></span>
+       <div style="flex:1;min-width:0"><strong style="font-size:15px;display:flex;gap:8px;align-items:center">${sel.id}<span class="pill"><i class="dotc ${ST[sel.st].d}"></i>${ST[sel.st].l}</span></strong><small style="font-size:12px;color:var(--mut)">${sel.driver} · ${sel.loc}</small></div></div>
+     <div class="minis"><div class="mini"><b class="num">${sel.spd}</b><small>km/h</small></div><div class="mini"><b class="num">${sel.fuel}%</b><small>diesel</small></div><div class="mini"><b class="num">${fmt(sel.kml)}</b><small>km/L</small></div><div class="mini"><b class="num ${sc(sel.score)}">${sel.score}</b><small>nota</small></div></div>
+     <div class="two"><button class="btn ghost" data-toast="Mensagem enviada a ${sel.driver} (exemplo)">${ic('msg',16)} Mensagem</button><button class="btn" data-vehicle="${sel.id}">Abrir veículo ${ic('chev',16)}</button></div>
+   </section>`:''}
+  </div>`;
+}
+function chips(){
+  return [['all','Todos'],['mov','Movimento'],['stop','Parados'],['off','Offline'],['maint','Manutenção']].map(([k,l])=>`<button class="chip" data-filter="${k}" aria-pressed="${S.filter===k}">${k!=='all'?`<i class="dotc ${ST[k].d}"></i>`:''}${l}${COUNT[k]?` <span class="num">${COUNT[k]}</span>`:''}</button>`).join('');
+}
+
+function fleet(){
+  const list=V.filter(v=>(S.filter==='all'||v.st===S.filter)&&`${v.id} ${v.plate} ${v.driver} ${v.model}`.toLowerCase().includes(S.q.toLowerCase()));
+  return tabHead('Frota','Amostra de 6 dos 128 veículos')+`<div class="pad">
+   <label class="search">${ic('search',17)}<input id="q" value="${S.q}" placeholder="Placa, veículo ou motorista" aria-label="Buscar na frota"></label>
+   <div class="chips">${chips()}</div>
+   <div class="vlist">${list.length?list.map(vrow).join(''):'<p class="empty">Nenhum veículo com esse filtro nesta amostra.</p>'}</div></div>`;
+}
+
+function driving(){
+  const r=[...V].sort((a,b)=>b.score-a.score);
+  return tabHead('Condução','Últimos 7 dias')+`<div class="pad">
+   <div class="gauge"><svg viewBox="0 0 300 165" aria-hidden="true">
+     <path d="${semi(150,150,112,1)}" fill="none" stroke="var(--card2)" stroke-width="16" stroke-linecap="round"/>
+     <path d="${semi(150,150,112,.92)}" fill="none" stroke="var(--green)" stroke-width="16" stroke-linecap="round"/></svg>
+     <div class="c"><b class="num">92</b><small>nota da frota · ▲ 5 pontos</small></div></div>
+   <div class="card" style="padding:14px">
+     <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600"><span>Faixas de condução</span><span class="wn">meta 75% na verde</span></div>
+     <div class="bands"><span style="flex:62;background:var(--green)"></span><span style="flex:27;background:var(--warn)"></span><span style="flex:11;background:var(--crit)"></span></div>
+     <div class="bands-l"><span><b>62%</b> verde</span><span><b>27%</b> amarela</span><span><b>11%</b> vermelha</span></div>
+   </div>
+   <div class="card kp">
+     <div><small>Frenagens bruscas</small><b class="num">24<em>eventos</em></b><span class="up" style="display:block">▼ 18% no período</span></div>
+     <div><small>Tempo ocioso</small><b class="num">8,2<em>%</em></b><span class="up" style="display:block">▼ 3% no período</span></div>
+     <div><small>Excessos de velocidade</small><b class="num">7<em>eventos</em></b><span class="dn" style="display:block">▲ 2 no período</span></div>
+     <div><small>Acelerações bruscas</small><b class="num">31<em>eventos</em></b><span class="up" style="display:block">▼ 9%</span></div>
+   </div>
+   <div class="sec"><span>MOTORISTAS</span><span>nota /100</span></div>
+   <div class="card">${r.map((v,i)=>`<button class="rank" data-vehicle="${v.id}"><span class="pos">${i+1}</span><span class="av">${ini(v.driver)}</span><span><strong>${v.driver}</strong><small>${v.id} · ${v.g}% na faixa verde</small></span><b class="score num ${sc(v.score)}">${v.score}</b></button>`).join('')}</div>
+  </div>`;
+}
+
+function selma(){
+  const n=S.done.length;
+  return tabHead('Selma','Plano de ação da semana')+`<div class="pad">
+   <div class="card selma-hero"><img src="selma.png" alt="Selma"><div><strong>AI OPS ADVISER</strong><h2>O próximo passo da sua frota começa aqui.</h2></div></div>
+   <div class="card saving"><div><small style="display:block;max-width:none;text-align:left">Potencial de economia</small><b class="num">12%</b></div><small>no consumo de diesel, se as 3 ações forem concluídas</small></div>
+   <div class="prog">${n} de 3 concluídas<span class="tr"><span style="width:${n/3*100}%"></span></span></div>
+   ${TASKS.map((t,i)=>{const d=S.done.includes(i);return `<article class="card task ${d?'done':''}">
+     <div class="tt"><span class="n">0${i+1}</span><span class="tag">${d?'Concluída':t.tag}</span></div>
+     <h3>${t.t}</h3><p>${t.d}</p>
+     <div class="impact"><small>${t.m}</small><b class="num">${t.from}</b>${ic('chev',16)}<b class="num to">${t.to}</b></div>
+     <button class="check" data-task="${i}">${ic('check',16,2.5)}${d?'Concluída · desfazer':'Marcar como concluída'}</button></article>`}).join('')}
+   <p style="font-size:11.5px;color:var(--mut);display:flex;gap:8px;align-items:center">${ic('shield',16)} Recomendações demonstrativas. A decisão final é sempre do gestor.</p>
+  </div>`;
+}
+
+function alerts(){
+  const open=openA(),done=ALERTS.filter(a=>S.treated.includes(a.id));
+  const c=(a,t)=>`<article class="card al ${t?'done':a.sev+'-l'}"><div class="b">
+    <div class="top"><span class="sev">${t?'TRATADO':{crit:'CRÍTICO',warn:'ATENÇÃO',info:'AVISO'}[a.sev]}</span><span>${a.v} · ${a.w}</span></div>
+    <strong>${a.t}</strong><p>${a.d} Motorista: ${by(a.v).driver}.</p>
+    ${t?'':`<div class="acts"><button class="btn sm" data-treat="${a.id}">${ic('check',14,2.5)} Tratado</button><button class="btn sm ghost" data-vehicle="${a.v}">Ver veículo</button></div>`}</div></article>`;
+  return head('Alertas',`${open.length} em aberto`)+`<div class="pad">
+   ${open.length?open.map(a=>c(a,0)).join(''):'<p class="empty">Tudo tratado. Novos eventos chegam aqui e por notificação.</p>'}
+   ${done.length?`<div class="sec"><span>TRATADOS HOJE</span></div>${done.map(a=>c(a,1)).join('')}`:''}</div>`;
+}
+
+function detail(){
+  const v=by(S.vehicle), on=v.st==='mov'||v.st==='stop';
+  const R=104,cx=150,cy=128,st=Math.PI*.8,sw=Math.PI*1.4,f=Math.min(v.spd/120,1);
+  const pt=a=>[cx+R*Math.cos(a),cy+R*Math.sin(a)];
+  const arc=fr=>{const[x0,y0]=pt(st),[x1,y1]=pt(st+sw*fr);return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 ${sw*fr>Math.PI?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
+  const lim=pt(st+sw*80/120);
+  const ticks=[0,20,40,60,80,100,120].map(k=>{const a=st+sw*k/120,c=Math.cos(a),s=Math.sin(a);return `<line x1="${(cx+(R+12)*c).toFixed(1)}" y1="${(cy+(R+12)*s).toFixed(1)}" x2="${(cx+(R+18)*c).toFixed(1)}" y2="${(cy+(R+18)*s).toFixed(1)}" stroke="var(--tick)" stroke-width="2"/><text x="${(cx+(R+30)*c).toFixed(1)}" y="${(cy+(R+30)*s+4).toFixed(1)}" text-anchor="middle" font-size="10" font-family="Barlow Semi Condensed,system-ui" fill="var(--mut)">${k}</text>`}).join('');
+  const tl=v.st==='mov'?[['05:42','Ignição ligada · garagem'],['06:10','Saída do pátio'],['08:31','Frenagem brusca · 52 → 18 km/h',1],['09:41','Em trânsito · '+v.loc]]
+   :v.st==='stop'?[['05:30','Ignição ligada'],['08:20','Chegada ao centro de distribuição'],['09:03','Motor ligado parado · 38 min',1]]
+   :v.st==='off'?[['07:15','Saída da garagem'],['07:39','Última posição recebida',1]]
+   :[['ontem','Entrada na oficina central'],['08:00','Revisão de freios em andamento',1]];
+  const hot=v.alert&&!S.treated.includes(1);
+  return head(v.id,v.model)+`<div class="pad">
+   <div class="dhead"><div class="plate"><span>BRASIL</span><b>${v.plate}</b></div><div style="flex:1"><span class="pill"><i class="dotc ${ST[v.st].d}"></i>${ST[v.st].l}</span><p style="margin-top:5px">Atualizado ${v.upd}</p></div></div>
+   <div class="card"><div class="speedo"><svg viewBox="0 0 300 236" aria-hidden="true">
+     <path d="${arc(1)}" fill="none" stroke="var(--card2)" stroke-width="14" stroke-linecap="round"/>
+     ${f>0?`<path d="${arc(f)}" fill="none" stroke="${hot?'var(--crit)':'var(--green)'}" stroke-width="14" stroke-linecap="round"/>`:''}
+     ${ticks}<circle cx="${lim[0].toFixed(1)}" cy="${lim[1].toFixed(1)}" r="5" fill="var(--warn)" stroke="var(--card)" stroke-width="2"/></svg>
+     <div class="r"><b class="num">${v.spd}</b><small>km/h · limite 80</small></div></div>
+     <div class="ro"><div><small>Rotação</small><b class="num">${on?v.rpm.toLocaleString('pt-BR'):'—'}</b></div><div><small>Diesel</small><b class="num">${v.fuel}%</b></div><div><small>Motor</small><b class="num">${on?v.temp+'°':'—'}</b></div><div><small>Consumo</small><b class="num">${fmt(v.kml)}</b></div></div></div>
+   <div class="card driver"><span class="av">${ini(v.driver)}</span><div class="t"><strong>${v.driver}</strong><small>(11) 98${v.id.slice(3)}-4417</small></div><b class="score num ${sc(v.score)}">${v.score}</b></div>
+   <div class="two"><button class="btn ghost" data-copy="(11) 98${v.id.slice(3)}-4417">${ic('copy',16)} Copiar telefone</button><button class="btn" data-toast="Mensagem enviada a ${v.driver} (exemplo)">${ic('msg',16)} Mensagem</button></div>
+   <div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600"><span>Faixas de condução hoje</span><span class="num" style="font-size:15px">${v.km} km</span></div>
+     <div class="bands"><span style="flex:${v.g};background:var(--green)"></span><span style="flex:${v.y};background:var(--warn)"></span><span style="flex:${v.r};background:var(--crit)"></span></div>
+     <div class="bands-l"><span><b>${v.g}%</b> verde</span><span><b>${v.y}%</b> amarela</span><span><b>${v.r}%</b> vermelha</span></div></div>
+   <div class="card tl"><div class="sec" style="margin:0 0 12px"><span>LINHA DO TEMPO</span></div>${tl.map(e=>`<div class="tl-row ${e[2]?'w':''}"><time>${e[0]}</time><i></i><span>${e[1]}</span></div>`).join('')}</div>
+   <button class="btn ghost" style="flex:none" data-onmap="${v.id}">${ic('map',16)} Ver no mapa</button>
+  </div>`;
+}
+
+/* ---------------- shell ---------------- */
+const TABS=[['home','Início','grid'],['map','Mapa','map'],['selma','Selma',null],['fleet','Frota','truck'],['driving','Condução','gauge']];
+const SCR={home,map:mapScreen,selma,fleet,driving};
+const JUMP=[['home','Início'],['map','Mapa ao vivo'],['fleet','Frota'],['driving','Condução'],['selma','Selma · plano de ação'],['alerts','Alertas'],['vehicle','Detalhe do veículo']];
+function render(keep){
+  const top=$v.scrollTop, cur=S.vehicle?'vehicle':S.sub||S.tab;
+  $v.innerHTML=(S.vehicle?detail():S.sub==='alerts'?alerts():SCR[S.tab]())+(S.toast?`<div class="toast" role="status">${ic('check',16,2.5)} ${S.toast}</div>`:'');
+  $v.style.overflowY=cur==='map'?'hidden':'auto';
+  if(keep)$v.scrollTop=top;
+  const left=3-S.done.length;
+  $nav.innerHTML=TABS.map(([k,l,i])=>{const a=!S.vehicle&&!S.sub&&S.tab===k;return i?`<button data-tab="${k}" ${a?'aria-current="page"':''}>${ic(i,22)}${l}</button>`:`<button class="selma" data-tab="selma" aria-label="Selma, plano de ação" ${a?'aria-current="page"':''}><img src="selma.png" alt="">${left?`<span class="badge">${left}</span>`:''}Selma</button>`}).join('');
+  $jump.innerHTML=JUMP.map(([k,l])=>`<button data-jump="${k}" aria-current="${cur===k}">${l}${ic('chev',14)}</button>`).join('');
+}
+let tt;function toast(m){S.toast=m;render(true);clearTimeout(tt);tt=setTimeout(()=>{S.toast=null;render(true)},2300)}
+function go(t){S.tab=t;S.sub=null;S.vehicle=null;S.q='';$v.scrollTop=0;render()}
+function setMode(m){document.body.setAttribute('data-mode',m);document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));try{localStorage.setItem('ss-cockpit-mode',m)}catch(e){}render(true)}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,[data-pin]');if(!b)return;const d=b.dataset;
+  if(d.mode)setMode(d.mode);
+  else if('toggle' in d)setMode(mode()==='dark'?'light':'dark');
+  else if(d.tab)go(d.tab);
+  else if(d.jump){if(d.jump==='vehicle'){S.vehicle='SS-1038';$v.scrollTop=0;render()}else if(d.jump==='alerts'){S.vehicle=null;S.sub='alerts';$v.scrollTop=0;render()}else go(d.jump)}
+  else if(d.open){S.sub=d.open;S.vehicle=null;$v.scrollTop=0;render()}
+  else if('back' in d){if(S.vehicle)S.vehicle=null;else S.sub=null;$v.scrollTop=0;render()}
+  else if(d.vehicle){S.vehicle=d.vehicle;$v.scrollTop=0;render()}
+  else if(d.fleet){S.filter=d.fleet;go('fleet')}
+  else if(d.filter){S.filter=d.filter;render(true)}
+  else if(d.pin){S.sel=d.pin;render(true)}
+  else if(d.zoom){S.zoom=Math.min(1.9,Math.max(1,S.zoom+(+d.zoom)*.3));render(true)}
+  else if(d.onmap){S.sel=d.onmap;S.filter='all';go('map')}
+  else if(d.task){const i=+d.task;S.done=S.done.includes(i)?S.done.filter(x=>x!==i):[...S.done,i];render(true)}
+  else if(d.treat){S.treated.push(+d.treat);toast('Alerta marcado como tratado')}
+  else if(d.toast)toast(d.toast);
+  else if(d.copy){const t=d.copy;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Telefone copiado: '+t),()=>toast('Telefone: '+t))}
+});
+document.addEventListener('keydown',e=>{const p=e.target.closest&&e.target.closest('[data-pin]');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();S.sel=p.dataset.pin;render(true)}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;const p=e.target.selectionStart;
+  if(S.tab==='map'&&!S.vehicle&&S.q){const h=V.find(v=>`${v.id} ${v.plate} ${v.driver}`.toLowerCase().includes(S.q.toLowerCase()));if(h)S.sel=h.id}
+  render(true);const el=document.getElementById('q');el.focus();el.setSelectionRange(p,p)}});
+
+let m='light';
+try{const ht=document.documentElement.getAttribute('data-theme');m=localStorage.getItem('ss-cockpit-mode')||ht||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}
+if(m!=='dark'&&m!=='light')m='light';
+document.body.setAttribute('data-mode',m);
+document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));
+render();
+})();
+</script>
+</body>
+</html>
