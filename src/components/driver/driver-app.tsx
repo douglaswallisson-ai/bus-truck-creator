@@ -1,0 +1,1117 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  CalendarDays,
+  Camera,
+  Check,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Home,
+  ImagePlus,
+  LogOut,
+  MessageSquare,
+  QrCode,
+  ScanFace,
+  Trash2,
+  TriangleAlert,
+  Trophy,
+  Truck,
+  X,
+} from "lucide-react";
+import selma from "@/assets/selma-portrait.png";
+import { getUser, loadJSON, logout, saveJSON, todayKey } from "@/lib/auth";
+import { SelmaChat } from "@/components/selma-chat";
+import {
+  CHECKLIST,
+  DICAS,
+  DRIVER,
+  EVOLUCAO,
+  RANKING,
+  RESUMO_MES,
+  TIPOS_BATIDA,
+  VIAGEM,
+  escalaSemana,
+  folhaDoMes,
+  type Batida,
+  type ChecklistRegistro,
+} from "./data";
+
+/* ------------------------------------------------------------------ */
+/* Infra: tema, toast e câmera                                         */
+/* ------------------------------------------------------------------ */
+const scoreClass = (s: number) => (s >= 88 ? "ck-good" : s >= 80 ? "ck-mid" : "ck-bad");
+
+/* O app usa somente o tema claro */
+function useMode() {
+  useEffect(() => {
+    document.documentElement.dataset["ckMode"] = "light";
+  }, []);
+  return "light" as const;
+}
+
+function useCamera(facing: "user" | "environment", active: boolean) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    let stream: MediaStream | null = null;
+    let cancel = false;
+    (async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facing },
+          audio: false,
+        });
+        if (cancel) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        setOn(true);
+      } catch {
+        if (!cancel) setErr("Não foi possível abrir a câmera. Verifique a permissão do navegador.");
+      }
+    })();
+    return () => {
+      cancel = true;
+      setOn(false);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [facing, active]);
+  return { videoRef, err, on };
+}
+
+function snap(video: HTMLVideoElement, size = 480): string {
+  const c = document.createElement("canvas");
+  const w = video.videoWidth || size;
+  const h = video.videoHeight || size;
+  const s = Math.min(1, size / Math.max(w, h));
+  c.width = Math.round(w * s);
+  c.height = Math.round(h * s);
+  c.getContext("2d")?.drawImage(video, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.72);
+}
+
+const agora = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+/* ------------------------------------------------------------------ */
+/* Telas                                                               */
+/* ------------------------------------------------------------------ */
+type View = "home" | "checklist" | "ponto" | "escala" | "qr" | "selma";
+
+const nav: { name: string; short: string; path: string; icon: typeof Home | null; view: View }[] = [
+  { name: "Início", short: "Início", path: "/motorista", icon: Home, view: "home" },
+  {
+    name: "Checklist",
+    short: "Checklist",
+    path: "/motorista/checklist",
+    icon: ClipboardCheck,
+    view: "checklist",
+  },
+  { name: "Selma", short: "Selma", path: "/motorista/selma", icon: null, view: "selma" },
+  { name: "Ponto", short: "Ponto", path: "/motorista/ponto", icon: Clock, view: "ponto" },
+  { name: "Escala", short: "Escala", path: "/motorista/escala", icon: CalendarDays, view: "escala" },
+];
+
+export function DriverApp({ view = "home" }: { view?: View }) {
+  const navigate = useNavigate();
+  const mode = useMode();
+  const [toast, setToast] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [tick, setTick] = useState(0); // força releitura do localStorage
+  const user = typeof window !== "undefined" ? getUser() : null;
+  const nome = user?.name ?? DRIVER.nome;
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const refresh = () => setTick((t) => t + 1);
+  const dia = todayKey();
+  const batidas = loadJSON<Batida[]>(`ss-drv-ponto:${dia}`, []);
+  const checklist = loadJSON<ChecklistRegistro | null>(`ss-drv-checklist:${dia}`, null);
+  const vinculo = loadJSON<{ veiculo: string; hora: string } | null>(`ss-drv-veiculo:${dia}`, null);
+  void tick;
+
+  const sair = () => {
+    logout();
+    navigate({ to: "/login" });
+  };
+
+  const screens: Record<View, { node: ReactNode; title: string; sub: string }> = {
+    home: {
+      node: (
+        <HomeScreen nome={nome} batidas={batidas} checklist={checklist} vinculo={vinculo} />
+      ),
+      title: `Olá, ${nome.split(" ")[0]}`,
+      sub: "Seu dia na palma da mão",
+    },
+    checklist: {
+      node: <ChecklistScreen registro={checklist} onSaved={refresh} setToast={setToast} />,
+      title: "Checklist do veículo",
+      sub: `${DRIVER.veiculo.modelo} · placa ${DRIVER.veiculo.placa}`,
+    },
+    ponto: {
+      node: <PontoScreen batidas={batidas} onSaved={refresh} setToast={setToast} />,
+      title: "Ponto digital",
+      sub: "Registro com reconhecimento facial",
+    },
+    escala: {
+      node: <EscalaScreen batidasHoje={batidas} />,
+      title: "Escala e folha de ponto",
+      sub: "Acompanhe sua jornada",
+    },
+    qr: {
+      node: <QrScreen vinculo={vinculo} onSaved={refresh} setToast={setToast} />,
+      title: "Identificar veículo",
+      sub: "Aponte para o QR Code fixado no veículo",
+    },
+    selma: {
+      node: <SelmaScreen onChat={() => setChatOpen(true)} />,
+      title: "Selma",
+      sub: "Feedback da sua viagem e seu ranking",
+    },
+  };
+  const scr = screens[view] ?? screens.home;
+
+  return (
+    <div className="cockpit ck-driver" data-mode={mode}>
+      <aside className="ck-side" aria-label="Menu principal">
+        <Link to="/motorista" className="ck-brand">
+          <i>
+            <span>SS</span>
+          </i>
+          SS<em>Telemática</em>
+        </Link>
+        <nav>
+          {nav.map((n) => (
+            <Link key={n.path} to={n.path} className={view === n.view ? "ck-navi active" : "ck-navi"}>
+              {n.icon ? <n.icon size={19} /> : <img src={selma} alt="" />}
+              <span>{n.icon ? n.name : "Selma · minha viagem"}</span>
+            </Link>
+          ))}
+          <Link to="/motorista/qr" className={view === "qr" ? "ck-navi active" : "ck-navi"}>
+            <QrCode size={19} />
+            <span>Identificar veículo</span>
+          </Link>
+        </nav>
+        <div className="ck-side-foot">
+          <button className="ck-navi" onClick={sair}>
+            <LogOut size={19} />
+            <span>Sair</span>
+          </button>
+          <div className="ck-profile">
+            <span className="ck-av">
+              {nome
+                .split(" ")
+                .map((w) => w[0])
+                .join("")
+                .slice(0, 2)}
+            </span>
+            <div>
+              <strong>{nome}</strong>
+              <small>Motorista · {DRIVER.matricula}</small>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div className="ck-main">
+        <header className="ck-head">
+          <Link to="/motorista" className="ck-brand ck-mobile">
+            <i>
+              <span>SS</span>
+            </i>
+            SS<em>Telemática</em>
+          </Link>
+          <div className="ck-title">
+            <h1>{scr.title}</h1>
+            <small>{scr.sub}</small>
+          </div>
+          <div className="ck-actions">
+            <button
+              className="ck-hb"
+              onClick={() => setChatOpen(true)}
+              aria-label="Conversar com a Selma"
+            >
+              <MessageSquare size={18} />
+            </button>
+            <Link to="/motorista/qr" className="ck-hb ck-mobile" aria-label="Ler QR Code">
+              <QrCode size={18} />
+            </Link>
+            <button className="ck-hb ck-mobile" onClick={sair} aria-label="Sair">
+              <LogOut size={18} />
+            </button>
+          </div>
+        </header>
+        <main className="ck-content">
+          <div className="ck-mtitle">
+            <h1>{scr.title}</h1>
+            <small>{scr.sub}</small>
+          </div>
+          {scr.node}
+          <footer className="ck-foot">
+            SS Telemática · Dados de exemplo, sem conexão com a operação real.
+          </footer>
+        </main>
+      </div>
+
+      <nav className="ck-tabbar" aria-label="Navegação do aplicativo">
+        {nav.map((n) => {
+          const active = view === n.view;
+          return n.icon ? (
+            <Link key={n.path} to={n.path} aria-current={active ? "page" : undefined}>
+              <n.icon size={22} />
+              {n.short}
+            </Link>
+          ) : (
+            <Link
+              key={n.path}
+              to={n.path}
+              className="ck-tab-selma"
+              aria-current={active ? "page" : undefined}
+              aria-label="Selma, feedback da viagem"
+            >
+              <img src={selma} alt="" />
+              Selma
+            </Link>
+          );
+        })}
+      </nav>
+
+      {chatOpen && <SelmaChat perfil="motorista" onClose={() => setChatOpen(false)} />}
+      {toast && (
+        <div className="ck-toast" role="status">
+          <Check size={16} /> {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Início                                                              */
+/* ------------------------------------------------------------------ */
+function HomeScreen({
+  nome,
+  batidas,
+  checklist,
+  vinculo,
+}: {
+  nome: string;
+  batidas: Batida[];
+  checklist: ChecklistRegistro | null;
+  vinculo: { veiculo: string; hora: string } | null;
+}) {
+  const hoje = escalaSemana().find((d) => d.hoje);
+  const proxima = TIPOS_BATIDA[batidas.length];
+  return (
+    <div className="ck-stack">
+      <div className="ck-greet">
+        <span>
+          Bom dia, <b>{nome.split(" ")[0]}</b> 👋
+        </span>
+        <span>
+          {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}
+        </span>
+      </div>
+
+      {hoje && (
+        <section className="ck-card ck-pad">
+          <div className="ck-sec" style={{ marginTop: 0 }}>
+            <span>SUA ESCALA DE HOJE</span>
+            <Link to="/motorista/escala">ver semana</Link>
+          </div>
+          <div className="ck-today">
+            <span className="ck-vi">
+              <CalendarDays size={19} />
+            </span>
+            <div>
+              <strong>{hoje.folga ? "Folga" : hoje.servico}</strong>
+              <small>{hoje.folga ? "Aproveite o descanso" : `Turno ${hoje.turno}`}</small>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="ck-tiles">
+        <Link to="/motorista/ponto" className="ck-tile">
+          <small>
+            <Clock size={13} /> Ponto
+          </small>
+          <b className={batidas.length >= 4 ? "ck-good" : ""} style={{ fontSize: 17 }}>
+            {batidas.length >= 4 ? "Completo" : (proxima ?? "Completo")}
+          </b>
+          <small>{batidas.length} de 4 batidas</small>
+        </Link>
+        <Link to="/motorista/checklist" className="ck-tile">
+          <small>
+            <ClipboardCheck size={13} /> Checklist
+          </small>
+          <b className={checklist ? "ck-good" : "ck-mid"} style={{ fontSize: 17 }}>
+            {checklist ? "Enviado" : "Pendente"}
+          </b>
+          <small>{checklist ? `às ${checklist.enviadoEm}` : "faça antes de sair"}</small>
+        </Link>
+        <Link to="/motorista/qr" className="ck-tile">
+          <small>
+            <Truck size={13} /> Veículo
+          </small>
+          <b className={vinculo ? "ck-good" : ""} style={{ fontSize: 17 }}>
+            {vinculo ? vinculo.veiculo : "Identificar"}
+          </b>
+          <small>{vinculo ? `vinculado às ${vinculo.hora}` : "ler QR Code"}</small>
+        </Link>
+      </div>
+
+      <Link to="/motorista/selma" className="ck-card ck-pad ck-mypos">
+        <span className="ck-vi">
+          <Trophy size={20} />
+        </span>
+        <div>
+          <strong>
+            Sua condução: nota <b className={scoreClass(VIAGEM.nota)}>{VIAGEM.nota}</b> ·{" "}
+            {RANKING.findIndex((r) => r.eu) + 1}º de {RANKING.length}
+          </strong>
+          <small>Subiu 1 posição esta semana · toque para ver o ranking</small>
+        </div>
+        <svg viewBox="0 0 100 38" className="ck-spark" style={{ width: 72, flex: "none" }}>
+          <polyline
+            points={EVOLUCAO.map(
+              (v, i) =>
+                `${(i * (100 / (EVOLUCAO.length - 1))).toFixed(1)},${(36 - (v / 100) * 34).toFixed(1)}`,
+            ).join(" ")}
+            fill="none"
+            stroke="var(--ck-cyan)"
+            strokeWidth="2"
+          />
+        </svg>
+      </Link>
+
+      <Link to="/motorista/selma" className="ck-card ck-selma">
+        <img src={selma} alt="" />
+        <p>
+          <strong>SELMA · FEEDBACK DA VIAGEM</strong>
+          <b>
+            {VIAGEM.rota} · nota {VIAGEM.nota}
+          </b>{" "}
+          — tenho {DICAS.length} dicas para melhorar sua próxima viagem.
+        </p>
+        <ChevronRight size={18} />
+      </Link>
+
+      <section className="ck-card ck-pad">
+        <div className="ck-sec" style={{ marginTop: 0 }}>
+          <span>SEU VEÍCULO</span>
+        </div>
+        <div className="ck-today">
+          <span className="ck-vi">
+            <Truck size={19} />
+          </span>
+          <div>
+            <strong>{DRIVER.veiculo.modelo}</strong>
+            <small>
+              Placa {DRIVER.veiculo.placa} · {DRIVER.id}
+            </small>
+          </div>
+          <span className="ck-pill">{vinculo ? "Vinculado" : "Aguardando QR"}</span>
+        </div>
+      </section>
+
+      <div className="ck-two">
+        <Link to="/motorista/ponto" className="ck-btn">
+          <ScanFace size={17} /> Bater ponto
+        </Link>
+        <Link to="/motorista/checklist" className="ck-btn ghost">
+          <ClipboardCheck size={17} /> Checklist
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Checklist                                                           */
+/* ------------------------------------------------------------------ */
+function ChecklistScreen({
+  registro,
+  onSaved,
+  setToast,
+}: {
+  registro: ChecklistRegistro | null;
+  onSaved: () => void;
+  setToast: (s: string) => void;
+}) {
+  const [resp, setResp] = useState<Record<string, "ok" | "nok">>({});
+  const [obs, setObs] = useState<Record<string, string>>({});
+  const [fotos, setFotos] = useState<string[]>([]);
+  const [redo, setRedo] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const total = CHECKLIST.reduce((n, g) => n + g.itens.length, 0);
+  const feitos = Object.keys(resp).length;
+  const problemas = Object.values(resp).filter((v) => v === "nok").length;
+  const pronto = feitos === total && fotos.length > 0;
+
+  if (registro && !redo) {
+    const probs = Object.values(registro.respostas).filter((v) => v === "nok").length;
+    return (
+      <div className="ck-stack">
+        <section className="ck-card ck-pad ck-okbox">
+          <span className="ck-vi ck-okvi">
+            <Check size={22} />
+          </span>
+          <strong>Checklist enviado às {registro.enviadoEm}</strong>
+          <small>
+            {Object.keys(registro.respostas).length} itens verificados ·{" "}
+            {probs > 0 ? `${probs} com problema` : "nenhum problema"} · {registro.fotos.length}{" "}
+            foto(s)
+          </small>
+        </section>
+        {registro.fotos.length > 0 && (
+          <section className="ck-card ck-pad">
+            <div className="ck-sec" style={{ marginTop: 0 }}>
+              <span>FOTOS DO VEÍCULO</span>
+            </div>
+            <div className="ck-photos">
+              {registro.fotos.map((f, i) => (
+                <img key={i} src={f} alt={`Foto ${i + 1}`} className="ck-photo" />
+              ))}
+            </div>
+          </section>
+        )}
+        <button className="ck-btn ghost" onClick={() => setRedo(true)}>
+          Refazer checklist
+        </button>
+      </div>
+    );
+  }
+
+  const addFotos = (files: FileList | null) => {
+    if (!files) return;
+    Array.from(files)
+      .slice(0, 4 - fotos.length)
+      .forEach((file) => {
+        const r = new FileReader();
+        r.onload = () => {
+          if (typeof r.result === "string") setFotos((f) => [...f, r.result as string].slice(0, 4));
+        };
+        r.readAsDataURL(file);
+      });
+  };
+
+  const enviar = () => {
+    const reg: ChecklistRegistro = {
+      dia: todayKey(),
+      enviadoEm: agora(),
+      respostas: resp,
+      obs,
+      fotos,
+    };
+    saveJSON(`ss-drv-checklist:${todayKey()}`, reg);
+    setRedo(false);
+    setToast("Checklist enviado com sucesso");
+    onSaved();
+  };
+
+  return (
+    <div className="ck-stack">
+      <section className="ck-card ck-pad">
+        <div className="ck-prog">
+          <span>
+            <span style={{ width: `${(feitos / total) * 100}%` }} />
+          </span>
+          <b className="ck-num">
+            {feitos}/{total}
+          </b>
+        </div>
+        <div className="ck-chips" style={{ marginTop: 10 }}>
+          <button
+            className="ck-chip"
+            onClick={() => {
+              const all: Record<string, "ok" | "nok"> = {};
+              CHECKLIST.forEach((g) => g.itens.forEach((i) => (all[i.id] = "ok")));
+              setResp(all);
+            }}
+          >
+            <Check size={14} /> Marcar tudo OK
+          </button>
+          {problemas > 0 && (
+            <span className="ck-chip" style={{ color: "var(--ck-critfg)" }}>
+              <TriangleAlert size={14} /> {problemas} problema(s)
+            </span>
+          )}
+        </div>
+      </section>
+
+      {CHECKLIST.map((g) => (
+        <section key={g.nome} className="ck-card">
+          <div className="ck-sec" style={{ margin: "12px 14px 2px" }}>
+            <span>{g.nome.toUpperCase()}</span>
+          </div>
+          {g.itens.map((item) => {
+            const v = resp[item.id];
+            return (
+              <div key={item.id} className="ck-ckitem">
+                <div className="ck-ckrow">
+                  <span>{item.label}</span>
+                  <div className="ck-ckbtns">
+                    <button
+                      aria-pressed={v === "ok"}
+                      className="ck-ckok"
+                      onClick={() => setResp((r) => ({ ...r, [item.id]: "ok" }))}
+                    >
+                      <Check size={15} /> OK
+                    </button>
+                    <button
+                      aria-pressed={v === "nok"}
+                      className="ck-cknok"
+                      onClick={() => setResp((r) => ({ ...r, [item.id]: "nok" }))}
+                    >
+                      <TriangleAlert size={14} /> Problema
+                    </button>
+                  </div>
+                </div>
+                {v === "nok" && (
+                  <input
+                    className="ck-ckobs"
+                    placeholder="Descreva o problema…"
+                    value={obs[item.id] ?? ""}
+                    onChange={(e) => setObs((o) => ({ ...o, [item.id]: e.target.value }))}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </section>
+      ))}
+
+      <section className="ck-card ck-pad">
+        <div className="ck-sec" style={{ marginTop: 0 }}>
+          <span>FOTO DO CAMINHÃO *</span>
+          <span>{fotos.length}/4</span>
+        </div>
+        <div className="ck-photos">
+          {fotos.map((f, i) => (
+            <span key={i} className="ck-photo-wrap">
+              <img src={f} alt={`Foto ${i + 1}`} className="ck-photo" />
+              <button
+                onClick={() => setFotos((arr) => arr.filter((_, j) => j !== i))}
+                aria-label="Remover foto"
+              >
+                <Trash2 size={13} />
+              </button>
+            </span>
+          ))}
+          {fotos.length < 4 && (
+            <button className="ck-photo-add" onClick={() => fileRef.current?.click()}>
+              <Camera size={20} />
+              <small>Tirar foto</small>
+            </button>
+          )}
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          multiple
+          hidden
+          onChange={(e) => {
+            addFotos(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <small className="ck-note" style={{ marginTop: 8 }}>
+          <ImagePlus size={13} /> Tire ao menos 1 foto geral do veículo antes de enviar.
+        </small>
+      </section>
+
+      <button className="ck-btn" disabled={!pronto} onClick={enviar}>
+        <Check size={17} />
+        {pronto ? "Enviar checklist" : `Responda ${total - feitos} item(ns) e tire 1 foto`}
+      </button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Ponto facial                                                        */
+/* ------------------------------------------------------------------ */
+function PontoScreen({
+  batidas,
+  onSaved,
+  setToast,
+}: {
+  batidas: Batida[];
+  onSaved: () => void;
+  setToast: (s: string) => void;
+}) {
+  const [fase, setFase] = useState<"idle" | "cam" | "check" | "ok">("idle");
+  const { videoRef, err, on } = useCamera("user", fase === "cam" || fase === "check");
+  const completo = batidas.length >= TIPOS_BATIDA.length;
+  const proxima = TIPOS_BATIDA[Math.min(batidas.length, TIPOS_BATIDA.length - 1)];
+
+  const capturar = () => {
+    if (!videoRef.current) return;
+    const foto = snap(videoRef.current, 240);
+    setFase("check");
+    setTimeout(() => {
+      const nova: Batida = { hora: agora(), tipo: proxima ?? "Entrada", foto };
+      saveJSON(`ss-drv-ponto:${todayKey()}`, [...batidas, nova]);
+      setFase("ok");
+      setToast(`${nova.tipo} registrada às ${nova.hora}`);
+      onSaved();
+      setTimeout(() => setFase("idle"), 1600);
+    }, 1800);
+  };
+
+  return (
+    <div className="ck-stack">
+      {fase === "idle" && (
+        <section className="ck-card ck-pad ck-punch">
+          <span className="ck-vi ck-punch-ic">
+            <ScanFace size={26} />
+          </span>
+          <b className="ck-num">{agora()}</b>
+          <small>
+            {completo
+              ? "Jornada de hoje completa. Boa viagem!"
+              : `Próximo registro: ${proxima}`}
+          </small>
+          {!completo && (
+            <button className="ck-btn" onClick={() => setFase("cam")}>
+              <Camera size={17} /> Bater ponto com a face
+            </button>
+          )}
+        </section>
+      )}
+
+      {(fase === "cam" || fase === "check" || fase === "ok") && (
+        <section className="ck-card ck-pad ck-camwrap">
+          {err ? (
+            <p className="ck-empty">{err}</p>
+          ) : (
+            <>
+              <div className={`ck-face ${fase === "check" ? "scan" : ""} ${fase === "ok" ? "done" : ""}`}>
+                <video ref={videoRef} playsInline muted />
+                {fase === "ok" && (
+                  <span className="ck-face-ok">
+                    <Check size={34} />
+                  </span>
+                )}
+              </div>
+              <small className="ck-cam-hint">
+                {fase === "cam" && "Centralize o rosto no círculo e toque em registrar."}
+                {fase === "check" && "Verificando rosto…"}
+                {fase === "ok" && "Reconhecido! Registro salvo."}
+              </small>
+              {fase === "cam" && (
+                <div className="ck-two">
+                  <button className="ck-btn" disabled={!on} onClick={capturar}>
+                    <ScanFace size={17} /> Registrar {proxima}
+                  </button>
+                  <button className="ck-btn ghost sm" onClick={() => setFase("idle")} aria-label="Cancelar">
+                    <X size={15} />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      <section className="ck-card">
+        <div className="ck-sec" style={{ margin: "12px 14px 6px" }}>
+          <span>BATIDAS DE HOJE</span>
+          <Link to="/motorista/escala">folha de ponto</Link>
+        </div>
+        {batidas.length === 0 && <p className="ck-empty">Nenhuma batida registrada hoje.</p>}
+        {batidas.map((b, i) => (
+          <div key={i} className="ck-batida">
+            {b.foto ? <img src={b.foto} alt="" /> : <span className="ck-av">{b.tipo[0]}</span>}
+            <div>
+              <strong>{b.tipo}</strong>
+              <small>Reconhecimento facial</small>
+            </div>
+            <b className="ck-num">{b.hora}</b>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Escala + folha de ponto                                             */
+/* ------------------------------------------------------------------ */
+function EscalaScreen({ batidasHoje }: { batidasHoje: Batida[] }) {
+  const semana = escalaSemana();
+  const folha = folhaDoMes();
+  const hojeRot = `${new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} · hoje`;
+  return (
+    <div className="ck-stack">
+      <div className="ck-sec">
+        <span>ESCALA DA SEMANA</span>
+      </div>
+      <section className="ck-week">
+        {semana.map((d) => (
+          <div key={d.data} className={`ck-card ck-day ${d.hoje ? "hoje" : ""} ${d.folga ? "folga" : ""}`}>
+            <small className="ck-day-l">
+              {d.dia} <b className="ck-num">{d.data}</b>
+            </small>
+            <strong>{d.folga ? "Folga" : d.servico}</strong>
+            {!d.folga && <small className="ck-num">{d.turno}</small>}
+          </div>
+        ))}
+      </section>
+
+      <div className="ck-sec">
+        <span>RESUMO DO MÊS</span>
+      </div>
+      <div className="ck-tiles">
+        <div className="ck-tile">
+          <small>Trabalhadas</small>
+          <b className="ck-num" style={{ fontSize: 21 }}>
+            {RESUMO_MES.trabalhadas}
+          </b>
+          <small>de {RESUMO_MES.previstas}</small>
+        </div>
+        <div className="ck-tile">
+          <small>Banco de horas</small>
+          <b className="ck-num ck-good" style={{ fontSize: 21 }}>
+            {RESUMO_MES.banco}
+          </b>
+          <small>saldo atual</small>
+        </div>
+        <div className="ck-tile">
+          <small>Extras 50%</small>
+          <b className="ck-num" style={{ fontSize: 21 }}>
+            {RESUMO_MES.extras50}
+          </b>
+          <small>{RESUMO_MES.faltas} falta(s)</small>
+        </div>
+      </div>
+
+      <div className="ck-sec">
+        <span>FOLHA DE PONTO</span>
+      </div>
+      <section className="ck-card ck-fp">
+        <div className="ck-fp-row ck-fp-head">
+          <span>Dia</span>
+          <span>Batidas</span>
+          <span>Horas</span>
+          <span>Saldo</span>
+        </div>
+        <div className="ck-fp-row hoje">
+          <span>{hojeRot}</span>
+          <span className="ck-num">
+            {batidasHoje.length ? batidasHoje.map((b) => b.hora).join(" · ") : "—"}
+          </span>
+          <span className="ck-num">em curso</span>
+          <span>—</span>
+        </div>
+        {folha.map((l) => (
+          <div key={l.data} className="ck-fp-row">
+            <span>{l.data}</span>
+            <span className="ck-num">{l.obs ?? l.batidas.join(" · ")}</span>
+            <span className="ck-num">{l.horas}</span>
+            <span className={`ck-num ${l.saldo.startsWith("+") ? "ck-good" : l.saldo.startsWith("-") ? "ck-bad" : ""}`}>
+              {l.saldo}
+            </span>
+          </div>
+        ))}
+      </section>
+      <small className="ck-note">
+        <Clock size={13} /> Espelho de ponto demonstrativo. Confira sempre o documento oficial do RH.
+      </small>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* QR Code                                                             */
+/* ------------------------------------------------------------------ */
+type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
+
+function QrScreen({
+  vinculo,
+  onSaved,
+  setToast,
+}: {
+  vinculo: { veiculo: string; hora: string } | null;
+  onSaved: () => void;
+  setToast: (s: string) => void;
+}) {
+  const [lendo, setLendo] = useState(!vinculo);
+  const [manual, setManual] = useState("");
+  const [temDetector, setTemDetector] = useState(true);
+  const { videoRef, err, on } = useCamera("environment", lendo);
+
+  const registrar = (codigo: string) => {
+    const v = { veiculo: codigo.trim().toUpperCase(), hora: agora() };
+    saveJSON(`ss-drv-veiculo:${todayKey()}`, v);
+    setLendo(false);
+    setToast(`Você está identificado no veículo ${v.veiculo}`);
+    onSaved();
+  };
+
+  useEffect(() => {
+    if (!lendo || !on) return;
+    const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector })
+      .BarcodeDetector;
+    if (!BD) {
+      setTemDetector(false);
+      return;
+    }
+    const det = new BD({ formats: ["qr_code"] });
+    const timer = setInterval(async () => {
+      if (!videoRef.current) return;
+      try {
+        const codes = await det.detect(videoRef.current);
+        if (codes.length && codes[0]) {
+          clearInterval(timer);
+          registrar(codes[0].rawValue || DRIVER.id);
+        }
+      } catch {
+        /* quadro ainda não disponível */
+      }
+    }, 500);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lendo, on]);
+
+  if (vinculo && !lendo) {
+    return (
+      <div className="ck-stack">
+        <section className="ck-card ck-pad ck-okbox">
+          <span className="ck-vi ck-okvi">
+            <Check size={22} />
+          </span>
+          <strong>Você está no veículo {vinculo.veiculo}</strong>
+          <small>Identificado às {vinculo.hora} · válido até o fim do dia</small>
+        </section>
+        <section className="ck-card ck-pad">
+          <div className="ck-today">
+            <span className="ck-vi">
+              <Truck size={19} />
+            </span>
+            <div>
+              <strong>{DRIVER.veiculo.modelo}</strong>
+              <small>
+                Placa {DRIVER.veiculo.placa} · {DRIVER.id}
+              </small>
+            </div>
+          </div>
+        </section>
+        <button className="ck-btn ghost" onClick={() => setLendo(true)}>
+          <QrCode size={17} /> Ler outro QR Code
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ck-stack">
+      <section className="ck-card ck-pad ck-camwrap">
+        {err ? (
+          <p className="ck-empty">{err}</p>
+        ) : (
+          <>
+            <div className="ck-qr">
+              <video ref={videoRef} playsInline muted />
+              <span className="ck-qr-frame" />
+            </div>
+            <small className="ck-cam-hint">
+              {temDetector
+                ? "Aponte a câmera para o QR Code fixado no para-brisa."
+                : "Este navegador não lê QR automaticamente — digite o código abaixo."}
+            </small>
+          </>
+        )}
+        <div className="ck-search" style={{ marginTop: 10 }}>
+          <QrCode size={16} />
+          <input
+            placeholder="Ou digite o código do veículo (ex.: SS-1038)"
+            value={manual}
+            onChange={(e) => setManual(e.target.value)}
+          />
+        </div>
+        <div className="ck-two" style={{ marginTop: 10 }}>
+          <button className="ck-btn" disabled={!manual.trim()} onClick={() => registrar(manual)}>
+            <Check size={17} /> Confirmar código
+          </button>
+          <button className="ck-btn ghost" onClick={() => registrar(DRIVER.id)}>
+            Simular leitura
+          </button>
+        </div>
+      </section>
+      <small className="ck-note">
+        <QrCode size={13} /> A leitura identifica você no veículo e libera o checklist do dia.
+      </small>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Selma: feedback + ranking                                           */
+/* ------------------------------------------------------------------ */
+function SelmaScreen({ onChat }: { onChat: () => void }) {
+  const pos = RANKING.findIndex((r) => r.eu) + 1;
+  const max = 100;
+  const pts = EVOLUCAO.map(
+    (v, i) => `${(i * (100 / (EVOLUCAO.length - 1))).toFixed(1)},${(36 - (v / max) * 34).toFixed(1)}`,
+  ).join(" ");
+  return (
+    <div className="ck-stack">
+      <section className="ck-card ck-selma-hero">
+        <img src={selma} alt="" />
+        <div>
+          <strong>SELMA</strong>
+          <h2>
+            Boa viagem hoje, João! Sua nota foi <b className={scoreClass(VIAGEM.nota)}>{VIAGEM.nota}</b>.
+            Com 2 ajustes dá para passar dos 85.
+          </h2>
+        </div>
+      </section>
+
+      <button className="ck-btn" onClick={onChat}>
+        <MessageSquare size={17} /> Conversar com a Selma
+      </button>
+
+      <div className="ck-sec">
+        <span>ÚLTIMA VIAGEM</span>
+      </div>
+      <section className="ck-card ck-pad">
+        <div className="ck-row">
+          <span>
+            {VIAGEM.rota}
+            <small className="ck-block" style={{ color: "var(--ck-mut)", fontWeight: 500 }}>
+              {VIAGEM.quando} · {VIAGEM.km} km · {VIAGEM.duracao}
+            </small>
+          </span>
+          <b className={`ck-num ${scoreClass(VIAGEM.nota)}`} style={{ fontSize: 34 }}>
+            {VIAGEM.nota}
+          </b>
+        </div>
+        <div className="ck-bands">
+          <span style={{ width: `${VIAGEM.faixas.verde}%`, background: "var(--ck-green)" }} />
+          <span style={{ width: `${VIAGEM.faixas.amarela}%`, background: "var(--ck-warn)" }} />
+          <span style={{ width: `${VIAGEM.faixas.vermelha}%`, background: "var(--ck-crit)" }} />
+        </div>
+        <div className="ck-bands-l">
+          <span>
+            Verde <b>{VIAGEM.faixas.verde}%</b>
+          </span>
+          <span>
+            Atenção <b>{VIAGEM.faixas.amarela}%</b>
+          </span>
+          <span>
+            Crítica <b>{VIAGEM.faixas.vermelha}%</b>
+          </span>
+        </div>
+        <div className="ck-kp" style={{ padding: "12px 0 0" }}>
+          <div>
+            <small>Consumo da viagem</small>
+            <b className="ck-num">
+              {String(VIAGEM.kml).replace(".", ",")}
+              <em>km/L</em>
+            </b>
+          </div>
+          <div>
+            <small>Meta da linha</small>
+            <b className="ck-num">
+              {String(VIAGEM.metaKml).replace(".", ",")}
+              <em>km/L</em>
+            </b>
+          </div>
+        </div>
+      </section>
+
+      <section className="ck-card">
+        <div className="ck-sec" style={{ margin: "12px 14px 6px" }}>
+          <span>EVENTOS DA VIAGEM</span>
+        </div>
+        {VIAGEM.eventos.map((e) => (
+          <article key={e.t} className={`ck-al ${e.sev}`} style={{ borderBottom: "1px solid var(--ck-line)" }}>
+            <div className="ck-al-top">
+              <span className="ck-sev">{e.sev === "crit" ? "CRÍTICO" : e.sev === "warn" ? "ATENÇÃO" : "INFO"}</span>
+              <span className="ck-num">{e.t}</span>
+            </div>
+            <strong>{e.tipo}</strong>
+            <p style={{ marginBottom: 0 }}>{e.onde}</p>
+          </article>
+        ))}
+      </section>
+
+      <div className="ck-sec">
+        <span>DICAS DA SELMA</span>
+      </div>
+      <div className="ck-tasks">
+        {DICAS.map((d) => (
+          <article key={d.titulo} className="ck-card ck-task">
+            <div className="ck-row" style={{ justifyContent: "flex-start" }}>
+              <span className="ck-tag">{d.tag}</span>
+            </div>
+            <h3>{d.titulo}</h3>
+            <p>{d.texto}</p>
+            <div className="ck-impact">
+              <small>Impacto estimado</small>
+              <b className="ck-to ck-num">{d.impacto}</b>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div className="ck-sec">
+        <span>SEU RANKING</span>
+      </div>
+      <section className="ck-card ck-pad ck-mypos">
+        <span className="ck-vi">
+          <Trophy size={20} />
+        </span>
+        <div>
+          <strong>
+            Você está em {pos}º de {RANKING.length} motoristas
+          </strong>
+          <small>Subiu 1 posição em relação à semana passada</small>
+        </div>
+        <svg viewBox="0 0 100 38" className="ck-spark" style={{ width: 90, flex: "none" }}>
+          <polyline points={pts} fill="none" stroke="var(--ck-cyan)" strokeWidth="2" />
+        </svg>
+      </section>
+      <section className="ck-card">
+        {RANKING.map((r, i) => (
+          <div key={r.nome} className={`ck-rank ${r.eu ? "me" : ""}`}>
+            <span className="ck-pos ck-num">{i + 1}</span>
+            <span className="ck-av">
+              {r.nome
+                .split(" ")
+                .map((w) => w[0])
+                .join("")
+                .slice(0, 2)}
+            </span>
+            <div>
+              <strong>
+                {r.nome} {r.eu && <span className="ck-tag">você</span>}
+              </strong>
+              <small>média dos últimos 7 dias</small>
+            </div>
+            <b className={`ck-score ${scoreClass(r.score)}`}>{r.score}</b>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}

@@ -4,26 +4,36 @@ import {
   Activity,
   Bell,
   Bus,
+  CalendarClock,
   Check,
   ChevronLeft,
   ChevronRight,
   Copy,
+  FileText,
+  FolderCog,
   Fuel,
   Gauge,
+  Grip,
   LayoutGrid,
+  Leaf,
+  LifeBuoy,
+  LogOut,
   Map as MapIcon,
   MessageSquare,
-  Moon,
   Search,
   ShieldCheck,
   Signal,
-  Sun,
+  Sparkles,
   TriangleAlert,
   Truck,
+  Users,
   Wrench,
   X,
 } from "lucide-react";
 import selma from "@/assets/selma-portrait.png";
+import { getUser, loadJSON, logout, todayKey } from "@/lib/auth";
+import { SelmaChat } from "@/components/selma-chat";
+import { FERRAMENTAS } from "@/components/tools-data";
 
 /* ------------------------------------------------------------------ */
 /* Dados demonstrativos (sem conexão com a operação real)              */
@@ -285,6 +295,100 @@ const nav = [
   { name: "Condução", short: "Condução", path: "/conducao", icon: Gauge },
 ] as const;
 
+/* Barra inferior do celular: Condução sai para dar lugar ao "Mais"
+ * (ela continua no menu lateral e como quadradinho dentro do Mais). */
+const tabs = [
+  nav[0],
+  nav[1],
+  nav[2],
+  nav[3],
+  { name: "Mais", short: "Mais", path: "/mais", icon: Grip },
+] as const;
+
+/* Todos os módulos da plataforma SS (hub "Ferramentas") */
+const toolGroups = [
+  {
+    icon: Users,
+    name: "Pessoas",
+    items: ["Motoristas", "Jornada, escala e ponto", "Premiação", "Metas e pesos da premiação"],
+  },
+  {
+    icon: Truck,
+    name: "Frota",
+    items: [
+      "Veículos",
+      "Tracking",
+      "Desempenho",
+      "Benchmark com o mercado",
+      "Hardware",
+      "Combustível",
+      "Escala de viagem",
+      "Roteirização",
+      "Checklist",
+      "Multas",
+    ],
+  },
+  {
+    icon: Bus,
+    name: "Urbano",
+    items: [
+      "Painel sinótico",
+      "Gestão de viagens",
+      "Padrão por linha",
+      "Contagem de passageiros",
+      "Grupos de linhas",
+    ],
+  },
+  {
+    icon: CalendarClock,
+    name: "Fretamento",
+    items: [
+      "Viagens",
+      "Layout de assentos",
+      "Contagem de passageiros",
+      "Cadastro de passageiros",
+      "Centros de custo",
+      "Turnos",
+    ],
+  },
+  { icon: ShieldCheck, name: "Segurança", items: ["Eventos", "Videotelemetria"] },
+  {
+    icon: Wrench,
+    name: "Manutenção",
+    items: [
+      "Painel de manutenção",
+      "Sinais do motor",
+      "Pneus",
+      "Diagnóstico (DTC)",
+      "Regeneração (DPF)",
+    ],
+  },
+  { icon: Gauge, name: "Gerencial", items: ["Indicadores", "Visão operacional"] },
+  { icon: Sparkles, name: "IA Ops Advisor", items: ["Diagnóstico estratégico", "Plano de ação"] },
+  {
+    icon: FolderCog,
+    name: "Cadastros",
+    items: [
+      "Alarme",
+      "Combustível",
+      "Dispositivos",
+      "Equipamentos por veículo",
+      "Garagens",
+      "Grupos",
+      "Linhas",
+      "Pontos de parada",
+      "Pontos e cercas",
+      "Cercas com alerta",
+      "Unidades",
+      "Usuários",
+      "Veículos",
+    ],
+  },
+  { icon: FileText, name: "Relatórios", items: ["Operacionais", "Telemetria", "Central de relatórios"] },
+  { icon: Leaf, name: "Emissão de CO₂", items: ["Painel de emissões"] },
+  { icon: LifeBuoy, name: "Suporte", items: ["Selma", "Central de ajuda"] },
+];
+
 /* Estado compartilhado entre as rotas (cada rota monta o componente de novo) */
 const shared: Record<string, unknown> = {};
 function useShared<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
@@ -315,7 +419,7 @@ function semi(cx: number, cy: number, r: number, f: number) {
 /* ------------------------------------------------------------------ */
 export function Telemetry({ view = "Visão geral" }: { view?: string }) {
   const navigate = useNavigate();
-  const [mode, setMode] = useShared<"dark" | "light">("mode", "dark");
+  const mode = "light"; // o app usa somente o tema claro
   const [done, setDone] = useShared<number[]>("done", []);
   const [treated, setTreated] = useShared<number[]>("treated", []);
   const [filter, setFilter] = useShared<Filter>("filter", "all");
@@ -325,36 +429,24 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
   const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [toolGroup, setToolGroup] = useState<string | null>(null);
+  const [toolSel, setToolSel] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const userName = (typeof window !== "undefined" && getUser()?.name) || "Douglas Morais";
+  const sair = () => {
+    logout();
+    navigate({ to: "/login" });
+  };
 
   useEffect(() => {
-    if ("mode" in shared) return;
-    try {
-      const saved = localStorage.getItem("ss-mode");
-      if (saved === "dark" || saved === "light") setMode(saved);
-      else if (window.matchMedia("(prefers-color-scheme: light)").matches) setMode("light");
-    } catch {
-      /* sem acesso ao armazenamento */
-    }
+    document.documentElement.dataset["ckMode"] = "light";
   }, []);
-  useEffect(() => {
-    document.documentElement.dataset["ckMode"] = mode;
-  }, [mode]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(t);
   }, [toast]);
 
-  const toggleMode = () =>
-    setMode((m) => {
-      const n = m === "dark" ? "light" : "dark";
-      try {
-        localStorage.setItem("ss-mode", n);
-      } catch {
-        /* ignore */
-      }
-      return n;
-    });
   const openAlerts = alerts.filter((a) => !treated.includes(a.id));
   const hot = !treated.includes(1);
   const pending = tasks.length - done.length;
@@ -374,15 +466,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
     navigate({ to: "/mapa" });
   };
 
-  const ThemeBtn = (
-    <button
-      className="ck-hb"
-      onClick={toggleMode}
-      aria-label={mode === "dark" ? "Usar tema claro" : "Usar tema escuro"}
-    >
-      {mode === "dark" ? <Sun size={19} /> : <Moon size={19} />}
-    </button>
-  );
+  const ThemeBtn = null;
   const BellBtn = (
     <button className="ck-hb" onClick={() => setAlertsOpen(true)} aria-label="Alertas">
       <Bell size={19} />
@@ -981,6 +1065,169 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
     </div>
   );
 
+  const grupoSel = toolGroup ? toolGroups.find((g) => g.name === toolGroup) : undefined;
+  const ferramentaSel =
+    grupoSel && toolSel ? FERRAMENTAS[grupoSel.name]?.[toolSel] : undefined;
+
+  const abrirFerramenta = (grupo: string, nome: string) => {
+    if (nome === "Plano de ação") {
+      navigate({ to: "/plano" });
+      return;
+    }
+    if (nome === "Selma") {
+      setChatOpen(true);
+      return;
+    }
+    setToolGroup(grupo);
+    setToolSel(nome);
+  };
+
+  /* Linhas vindas do app do motorista (registros reais do dia, no mesmo navegador) */
+  const linhasDoApp = (nome: string): string[][] => {
+    if (typeof window === "undefined") return [];
+    const dia = todayKey();
+    if (nome === "Checklist") {
+      const reg = loadJSON<{
+        enviadoEm: string;
+        respostas: Record<string, string>;
+        fotos: string[];
+      } | null>(`ss-drv-checklist:${dia}`, null);
+      if (!reg) return [];
+      const probs = Object.values(reg.respostas).filter((v) => v === "nok").length;
+      return [
+        [
+          "SS-1038 · João Silva (app)",
+          probs > 0 ? "Atenção" : "OK",
+          probs > 0 ? `${probs} item(ns)` : "nenhum",
+          String(reg.fotos.length),
+          reg.enviadoEm,
+        ],
+      ];
+    }
+    if (nome === "Jornada, escala e ponto") {
+      const batidas = loadJSON<{ hora: string }[]>(`ss-drv-ponto:${dia}`, []);
+      if (batidas.length === 0) return [];
+      const chk = loadJSON<{ enviadoEm: string } | null>(`ss-drv-checklist:${dia}`, null);
+      return [
+        [
+          "João Silva (app)",
+          "06:00 – 15:20",
+          batidas.map((b) => b.hora).join(" · "),
+          chk ? `Enviado ${chk.enviadoEm}` : "Pendente",
+        ],
+      ];
+    }
+    return [];
+  };
+
+  const tools =
+    grupoSel && toolSel && ferramentaSel ? (
+      <div className="ck-stack">
+        <div>
+          <button className="ck-chip" onClick={() => setToolSel(null)}>
+            <ChevronLeft size={14} /> {grupoSel.name}
+          </button>
+        </div>
+        <div className="ck-tiles">
+          {ferramentaSel.kpis.map((k) => (
+            <div key={k.label} className="ck-tile">
+              <small>{k.label}</small>
+              <b className="ck-num" style={{ fontSize: 20 }}>
+                {k.valor}
+              </b>
+              {k.delta && <small className={k.bom ? "ck-up" : ""}>{k.delta}</small>}
+            </div>
+          ))}
+        </div>
+        <section className="ck-card ck-dtable">
+          <table>
+            <thead>
+              <tr>
+                {ferramentaSel.colunas.map((c) => (
+                  <th key={c}>{c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[...linhasDoApp(toolSel), ...ferramentaSel.linhas].map((l, i) => (
+                <tr key={i}>
+                  {l.map((c, j) => (
+                    <td key={j}>{c}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        {ferramentaSel.nota && (
+          <small className="ck-note">
+            <Activity size={13} /> {ferramentaSel.nota}
+          </small>
+        )}
+        <small className="ck-note">
+          <ShieldCheck size={13} /> Dados demonstrativos, sem conexão com a operação real.
+        </small>
+      </div>
+    ) : grupoSel ? (
+    <div className="ck-stack">
+      <div>
+        <button
+          className="ck-chip"
+          onClick={() => {
+            setToolGroup(null);
+            setToolSel(null);
+          }}
+        >
+          <ChevronLeft size={14} /> Todas as ferramentas
+        </button>
+      </div>
+      <div className="ck-apps">
+        {grupoSel.items.map((i) => (
+          <button key={i} className="ck-app" onClick={() => abrirFerramenta(grupoSel.name, i)}>
+            <span className="ck-vi">
+              <grupoSel.icon size={20} />
+            </span>
+            <strong>{i}</strong>
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : (
+    <div className="ck-apps">
+      <button className="ck-app" onClick={() => setChatOpen(true)}>
+        <span className="ck-vi">
+          <MessageSquare size={20} />
+        </span>
+        <strong>Chat com a Selma</strong>
+        <small>assistente de IA</small>
+      </button>
+      <Link to="/conducao" className="ck-app">
+        <span className="ck-vi">
+          <Gauge size={20} />
+        </span>
+        <strong>Condução</strong>
+        <small>no aplicativo</small>
+      </Link>
+      {toolGroups.map((g) => (
+        <button
+          key={g.name}
+          className="ck-app"
+          onClick={() =>
+            g.items.length > 1 ? setToolGroup(g.name) : abrirFerramenta(g.name, g.items[0]!)
+          }
+        >
+          <span className="ck-vi">
+            <g.icon size={20} />
+          </span>
+          <strong>{g.name}</strong>
+          <small>
+            {g.items.length} {g.items.length === 1 ? "ferramenta" : "ferramentas"}
+          </small>
+        </button>
+      ))}
+    </div>
+  );
+
   const screens: Record<string, { node: ReactNode; title: string; sub: string; key: string }> = {
     "Visão geral": {
       node: home,
@@ -1002,6 +1249,16 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
     },
     Condução: { node: driving, title: "Condução", sub: "Últimos 7 dias", key: "driving" },
     "Plano de ação": { node: plan, title: "Selma", sub: "Plano de ação da semana", key: "plan" },
+    Mais: {
+      node: tools,
+      title: toolSel ?? grupoSel?.name ?? "Mais",
+      sub: toolSel
+        ? `${grupoSel?.name} · dados demonstrativos`
+        : grupoSel
+          ? "Escolha a ferramenta"
+          : "Todas as ferramentas da plataforma SS",
+      key: "tools",
+    },
   };
   const scr = screens[view] ?? screens["Visão geral"]!;
 
@@ -1294,16 +1551,26 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
               {!n.icon && pending > 0 && <em>{pending}</em>}
             </Link>
           ))}
+          <Link to="/mais" className={view === "Mais" ? "ck-navi active" : "ck-navi"}>
+            <Grip size={19} />
+            <span>Mais</span>
+          </Link>
         </nav>
         <div className="ck-side-foot">
-          <button className="ck-navi" onClick={toggleMode}>
-            {mode === "dark" ? <Sun size={19} /> : <Moon size={19} />}
-            <span>{mode === "dark" ? "Tema claro" : "Tema escuro"}</span>
+          <button className="ck-navi" onClick={sair}>
+            <LogOut size={19} />
+            <span>Sair</span>
           </button>
           <div className="ck-profile">
-            <span className="ck-av">DM</span>
+            <span className="ck-av">
+              {userName
+                .split(" ")
+                .map((w) => w[0])
+                .join("")
+                .slice(0, 2)}
+            </span>
             <div>
-              <strong>Douglas Morais</strong>
+              <strong>{userName}</strong>
               <small>Gestor de frota</small>
             </div>
           </div>
@@ -1329,6 +1596,9 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             </span>
             {ThemeBtn}
             {BellBtn}
+            <button className="ck-hb ck-mobile" onClick={sair} aria-label="Sair">
+              <LogOut size={18} />
+            </button>
           </div>
         </header>
         <main className={`ck-content ck-view-${scr.key}`}>
@@ -1348,7 +1618,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
       </div>
 
       <nav className="ck-tabbar" aria-label="Navegação do aplicativo">
-        {nav.map((n) => {
+        {tabs.map((n) => {
           const active = view === n.name;
           return n.icon ? (
             <Link key={n.path} to={n.path} aria-current={active ? "page" : undefined}>
@@ -1372,6 +1642,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
 
       {vehiclePanel}
       {alertsPanel}
+      {chatOpen && <SelmaChat perfil="gestor" onClose={() => setChatOpen(false)} />}
       {toast && (
         <div className="ck-toast" role="status">
           <Check size={16} /> {toast}

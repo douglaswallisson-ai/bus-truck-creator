@@ -12,8 +12,16 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConducaoRouteImport } from './routes/conducao'
 import { Route as FrotaRouteImport } from './routes/frota'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as MaisRouteImport } from './routes/mais'
 import { Route as MapaRouteImport } from './routes/mapa'
 import { Route as PlanoRouteImport } from './routes/plano'
+import { Route as MotoristaIndexRouteImport } from './routes/motorista.index'
+import { Route as MotoristaChecklistRouteImport } from './routes/motorista.checklist'
+import { Route as MotoristaEscalaRouteImport } from './routes/motorista.escala'
+import { Route as MotoristaPontoRouteImport } from './routes/motorista.ponto'
+import { Route as MotoristaQrRouteImport } from './routes/motorista.qr'
+import { Route as MotoristaSelmaRouteImport } from './routes/motorista.selma'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,6 +38,16 @@ const FrotaRoute = FrotaRouteImport.update({
   path: '/frota',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MaisRoute = MaisRouteImport.update({
+  id: '/mais',
+  path: '/mais',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MapaRoute = MapaRouteImport.update({
   id: '/mapa',
   path: '/mapa',
@@ -40,43 +58,145 @@ const PlanoRoute = PlanoRouteImport.update({
   path: '/plano',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MotoristaIndexRoute = MotoristaIndexRouteImport.update({
+  id: '/motorista/',
+  path: '/motorista/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MotoristaChecklistRoute = MotoristaChecklistRouteImport.update({
+  id: '/motorista/checklist',
+  path: '/motorista/checklist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MotoristaEscalaRoute = MotoristaEscalaRouteImport.update({
+  id: '/motorista/escala',
+  path: '/motorista/escala',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MotoristaPontoRoute = MotoristaPontoRouteImport.update({
+  id: '/motorista/ponto',
+  path: '/motorista/ponto',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MotoristaQrRoute = MotoristaQrRouteImport.update({
+  id: '/motorista/qr',
+  path: '/motorista/qr',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MotoristaSelmaRoute = MotoristaSelmaRouteImport.update({
+  id: '/motorista/selma',
+  path: '/motorista/selma',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/conducao': typeof ConducaoRoute
   '/frota': typeof FrotaRoute
+  '/login': typeof LoginRoute
+  '/mais': typeof MaisRoute
   '/mapa': typeof MapaRoute
   '/plano': typeof PlanoRoute
+  '/motorista/checklist': typeof MotoristaChecklistRoute
+  '/motorista/escala': typeof MotoristaEscalaRoute
+  '/motorista/ponto': typeof MotoristaPontoRoute
+  '/motorista/qr': typeof MotoristaQrRoute
+  '/motorista/selma': typeof MotoristaSelmaRoute
+  '/motorista/': typeof MotoristaIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/conducao': typeof ConducaoRoute
   '/frota': typeof FrotaRoute
+  '/login': typeof LoginRoute
+  '/mais': typeof MaisRoute
   '/mapa': typeof MapaRoute
   '/plano': typeof PlanoRoute
+  '/motorista/checklist': typeof MotoristaChecklistRoute
+  '/motorista/escala': typeof MotoristaEscalaRoute
+  '/motorista/ponto': typeof MotoristaPontoRoute
+  '/motorista/qr': typeof MotoristaQrRoute
+  '/motorista/selma': typeof MotoristaSelmaRoute
+  '/motorista': typeof MotoristaIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/conducao': typeof ConducaoRoute
   '/frota': typeof FrotaRoute
+  '/login': typeof LoginRoute
+  '/mais': typeof MaisRoute
   '/mapa': typeof MapaRoute
   '/plano': typeof PlanoRoute
+  '/motorista/checklist': typeof MotoristaChecklistRoute
+  '/motorista/escala': typeof MotoristaEscalaRoute
+  '/motorista/ponto': typeof MotoristaPontoRoute
+  '/motorista/qr': typeof MotoristaQrRoute
+  '/motorista/selma': typeof MotoristaSelmaRoute
+  '/motorista/': typeof MotoristaIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/conducao' | '/frota' | '/mapa' | '/plano'
+  fullPaths:
+    | '/'
+    | '/conducao'
+    | '/frota'
+    | '/login'
+    | '/mais'
+    | '/mapa'
+    | '/plano'
+    | '/motorista/checklist'
+    | '/motorista/escala'
+    | '/motorista/ponto'
+    | '/motorista/qr'
+    | '/motorista/selma'
+    | '/motorista/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/conducao' | '/frota' | '/mapa' | '/plano'
-  id: '__root__' | '/' | '/conducao' | '/frota' | '/mapa' | '/plano'
+  to:
+    | '/'
+    | '/conducao'
+    | '/frota'
+    | '/login'
+    | '/mais'
+    | '/mapa'
+    | '/plano'
+    | '/motorista/checklist'
+    | '/motorista/escala'
+    | '/motorista/ponto'
+    | '/motorista/qr'
+    | '/motorista/selma'
+    | '/motorista'
+  id:
+    | '__root__'
+    | '/'
+    | '/conducao'
+    | '/frota'
+    | '/login'
+    | '/mais'
+    | '/mapa'
+    | '/plano'
+    | '/motorista/checklist'
+    | '/motorista/escala'
+    | '/motorista/ponto'
+    | '/motorista/qr'
+    | '/motorista/selma'
+    | '/motorista/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConducaoRoute: typeof ConducaoRoute
   FrotaRoute: typeof FrotaRoute
+  LoginRoute: typeof LoginRoute
+  MaisRoute: typeof MaisRoute
   MapaRoute: typeof MapaRoute
   PlanoRoute: typeof PlanoRoute
+  MotoristaChecklistRoute: typeof MotoristaChecklistRoute
+  MotoristaEscalaRoute: typeof MotoristaEscalaRoute
+  MotoristaPontoRoute: typeof MotoristaPontoRoute
+  MotoristaQrRoute: typeof MotoristaQrRoute
+  MotoristaSelmaRoute: typeof MotoristaSelmaRoute
+  MotoristaIndexRoute: typeof MotoristaIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -102,6 +222,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FrotaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mais': {
+      id: '/mais'
+      path: '/mais'
+      fullPath: '/mais'
+      preLoaderRoute: typeof MaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mapa': {
       id: '/mapa'
       path: '/mapa'
@@ -116,6 +250,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlanoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/motorista/': {
+      id: '/motorista/'
+      path: '/motorista'
+      fullPath: '/motorista/'
+      preLoaderRoute: typeof MotoristaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/motorista/checklist': {
+      id: '/motorista/checklist'
+      path: '/motorista/checklist'
+      fullPath: '/motorista/checklist'
+      preLoaderRoute: typeof MotoristaChecklistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/motorista/escala': {
+      id: '/motorista/escala'
+      path: '/motorista/escala'
+      fullPath: '/motorista/escala'
+      preLoaderRoute: typeof MotoristaEscalaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/motorista/ponto': {
+      id: '/motorista/ponto'
+      path: '/motorista/ponto'
+      fullPath: '/motorista/ponto'
+      preLoaderRoute: typeof MotoristaPontoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/motorista/qr': {
+      id: '/motorista/qr'
+      path: '/motorista/qr'
+      fullPath: '/motorista/qr'
+      preLoaderRoute: typeof MotoristaQrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/motorista/selma': {
+      id: '/motorista/selma'
+      path: '/motorista/selma'
+      fullPath: '/motorista/selma'
+      preLoaderRoute: typeof MotoristaSelmaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -123,8 +299,16 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConducaoRoute: ConducaoRoute,
   FrotaRoute: FrotaRoute,
+  LoginRoute: LoginRoute,
+  MaisRoute: MaisRoute,
   MapaRoute: MapaRoute,
   PlanoRoute: PlanoRoute,
+  MotoristaChecklistRoute: MotoristaChecklistRoute,
+  MotoristaEscalaRoute: MotoristaEscalaRoute,
+  MotoristaPontoRoute: MotoristaPontoRoute,
+  MotoristaQrRoute: MotoristaQrRoute,
+  MotoristaSelmaRoute: MotoristaSelmaRoute,
+  MotoristaIndexRoute: MotoristaIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

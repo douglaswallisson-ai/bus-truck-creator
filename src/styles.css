@@ -152,7 +152,7 @@
 *{letter-spacing:0}
 h1,h2,h3,p{margin:0}
 button,a,input{-webkit-tap-highlight-color:transparent}
-html{background:#0c1627}
+html{background:#eef2f8}
 html[data-ck-mode="light"]{background:#eef2f8}
 body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px;margin:0;background:transparent}
 
@@ -428,3 +428,137 @@ body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size
   .ck-x{display:grid!important}
   .ck-toast{bottom:24px}
 }
+
+/* ================================================================
+   Login, app do motorista e hub Ferramentas (prefixo ck-)
+   ================================================================ */
+.ck-login{display:flex;align-items:center;justify-content:center;padding:28px 18px;position:relative}
+.ck-login-theme{position:absolute;top:16px;right:16px}
+.ck-login-box{width:100%;max-width:400px;display:flex;flex-direction:column;gap:14px}
+.ck-login-brand{justify-content:center;font-size:20px}
+.ck-login-brand i{width:34px;height:34px}
+.ck-login-brand i span{width:27px;height:27px;font-size:12px}
+.ck-login-sub{text-align:center;font-size:12.5px;color:var(--ck-mut);margin-top:-6px}
+.ck-login-card{display:flex;flex-direction:column;gap:12px;padding:18px!important}
+.ck-login-h{font-size:14px}
+.ck-roles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ck-role{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px!important;border-radius:14px;background:var(--ck-card2)!important;border:1px solid var(--ck-line)!important;text-align:left}
+.ck-role strong{font-size:14px}
+.ck-role small{font-size:11px;color:var(--ck-mut)}
+.ck-role[aria-pressed="true"]{border-color:var(--ck-cyan)!important;box-shadow:0 0 0 1px var(--ck-cyan)}
+.ck-role[aria-pressed="true"] .ck-vi{background:var(--ck-cyan);color:#06121f}
+.ck-field small{font-size:11px;color:var(--ck-mut);display:block;margin-bottom:4px;font-weight:600;letter-spacing:.05em}
+.ck-login-note{font-size:11px;color:var(--ck-mut);text-align:center}
+.ck-login-selma{border:1px solid var(--ck-line)}
+
+/* app do motorista */
+.ck-driver .ck-content{max-width:860px}
+.ck-today{display:flex;align-items:center;gap:11px;margin-top:10px}
+.ck-today>div{flex:1;min-width:0}
+.ck-today strong{font-size:13.5px;display:block}
+.ck-today small{font-size:11.5px;color:var(--ck-mut)}
+.ck-okbox{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:22px 16px!important}
+.ck-okvi{background:var(--ck-green)!important;color:#06121f!important;width:46px!important;height:46px!important;border-radius:50%!important}
+.ck-okbox strong{font-size:15px}
+.ck-okbox small{font-size:12px;color:var(--ck-mut)}
+.ck-photos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.ck-photo{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--ck-line)}
+.ck-photo-wrap{position:relative}
+.ck-photo-wrap button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:8px;background:#000000aa!important;color:#fff;display:grid;place-items:center}
+.ck-photo-add{aspect-ratio:1;border-radius:10px;border:1px dashed var(--ck-tick)!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--ck-mut)}
+.ck-photo-add small{font-size:10.5px}
+.ck-ckitem{border-top:1px solid var(--ck-line);padding:10px 14px}
+.ck-ckitem:first-of-type{border-top:0}
+.ck-ckrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ck-ckrow>span{font-size:13px;flex:1;min-width:0}
+.ck-ckbtns{display:flex;gap:6px;flex:none}
+.ck-ckok,.ck-cknok{display:inline-flex;align-items:center;gap:5px;font-size:11.5px!important;font-weight:700;padding:7px 10px!important;border-radius:9px;background:var(--ck-card2)!important;border:1px solid var(--ck-line)!important;color:var(--ck-mut)}
+.ck-ckok[aria-pressed="true"]{background:var(--ck-green)!important;border-color:var(--ck-green)!important;color:#06121f}
+.ck-cknok[aria-pressed="true"]{background:var(--ck-crit)!important;border-color:var(--ck-crit)!important;color:#fff}
+.ck-ckobs{margin-top:9px;width:100%;background:var(--ck-card2);border:1px solid var(--ck-line);border-radius:10px;padding:9px 11px;font:inherit;font-size:12.5px;color:var(--ck-fg);outline:none}
+.ck-ckobs:focus{border-color:var(--ck-cyan)}
+.ck-punch{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:24px 16px!important}
+.ck-punch-ic{width:52px!important;height:52px!important;border-radius:50%!important;color:var(--ck-cyan)}
+.ck-punch b{font-size:46px;font-weight:700;line-height:1}
+.ck-punch small{font-size:12.5px;color:var(--ck-mut)}
+.ck-punch .ck-btn{width:100%;max-width:300px;margin-top:6px}
+.ck-camwrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.ck-camwrap .ck-two,.ck-camwrap .ck-search{width:100%;max-width:340px}
+.ck-cam-hint{font-size:12px;color:var(--ck-mut);text-align:center}
+.ck-face{width:min(62vw,240px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:3px solid var(--ck-cyan);position:relative;background:#000}
+.ck-face video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.ck-face.scan{border-color:var(--ck-warn)}
+.ck-face.scan::after{content:"";position:absolute;left:8%;right:8%;height:2px;background:var(--ck-cyan);box-shadow:0 0 12px var(--ck-cyan);animation:ck-scan 1.2s ease-in-out infinite}
+.ck-face.done{border-color:var(--ck-green)}
+.ck-face-ok{position:absolute;inset:0;display:grid;place-items:center;background:#06121fb0;color:var(--ck-green)}
+@keyframes ck-scan{0%,100%{top:14%}50%{top:84%}}
+.ck-batida{display:flex;align-items:center;gap:11px;padding:10px 14px;border-top:1px solid var(--ck-line)}
+.ck-batida img{width:36px;height:36px;border-radius:50%;object-fit:cover;transform:scaleX(-1);border:2px solid var(--ck-green);flex:none}
+.ck-batida>div{flex:1;min-width:0}
+.ck-batida strong{font-size:13px;display:block}
+.ck-batida small{font-size:11px;color:var(--ck-mut)}
+.ck-batida>b{font-size:20px}
+.ck-week{display:flex;flex-direction:column;gap:8px}
+.ck-day{padding:11px 13px;display:flex;flex-direction:column;gap:2px}
+.ck-day-l{font-size:11px;color:var(--ck-mut);letter-spacing:.06em;font-weight:700;display:flex;gap:6px}
+.ck-day-l b{color:var(--ck-fg)}
+.ck-day strong{font-size:13px}
+.ck-day>small{font-size:12px;color:var(--ck-mut)}
+.ck-day.hoje{border-color:var(--ck-cyan);box-shadow:inset 3px 0 0 var(--ck-cyan)}
+.ck-day.folga{opacity:.7}
+.ck-fp{overflow:hidden}
+.ck-fp-row{display:grid;grid-template-columns:86px 1fr 58px 52px;gap:8px;align-items:center;padding:9px 13px;font-size:12px;border-top:1px solid var(--ck-line)}
+.ck-fp-row:first-child{border-top:0}
+.ck-fp-head{font-size:10.5px;letter-spacing:.07em;font-weight:700;color:var(--ck-mut)}
+.ck-fp-row.hoje{background:var(--ck-card2)}
+.ck-fp-row span:nth-child(3),.ck-fp-row span:nth-child(4){text-align:right}
+.ck-qr{position:relative;width:100%;max-width:340px;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#000}
+.ck-qr video{width:100%;height:100%;object-fit:cover}
+.ck-qr-frame{position:absolute;inset:14%;border-radius:14px;border:2px solid var(--ck-cyan);box-shadow:0 0 0 999px #06121f66;pointer-events:none}
+.ck-mypos{display:flex;align-items:center;gap:12px}
+.ck-mypos>div{flex:1;min-width:0}
+.ck-mypos strong{font-size:13.5px;display:block}
+.ck-mypos small{font-size:11.5px;color:var(--ck-mut)}
+.ck-rank.me{background:var(--ck-card2)}
+.ck-rank .ck-tag{margin-left:4px}
+
+/* menu "Mais": quadradinhos de ferramentas */
+.ck-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ck-app{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;padding:10px 8px!important;border-radius:16px;background:var(--ck-card)!important;border:1px solid var(--ck-line)!important}
+.ck-app:hover{border-color:var(--ck-cyan)!important}
+.ck-app .ck-vi{width:44px;height:44px;border-radius:14px;color:var(--ck-cyan)}
+.ck-app strong{font-size:12.5px;line-height:1.25}
+.ck-app small{font-size:10.5px;color:var(--ck-mut)}
+
+@media (min-width:960px){
+  .ck-week{display:grid;grid-template-columns:repeat(7,1fr)}
+  .ck-apps{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .ck-app{aspect-ratio:auto;min-height:150px}
+  .ck-driver .ck-mtitle{display:none}
+  .ck-login-box{max-width:420px}
+}
+
+/* chat da Selma */
+.ck-chat-av{width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:top;background:#fff;border:2px solid var(--ck-cyan);flex:none}
+.ck-chat-on{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ck-green);margin-right:4px}
+.ck-chat-b{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:10px}
+.ck-msg{max-width:82%;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.55}
+.ck-msg.selma{background:var(--ck-card);border:1px solid var(--ck-line);align-self:flex-start;border-bottom-left-radius:4px}
+.ck-msg.eu{background:var(--ck-cyan);color:#06121f;align-self:flex-end;border-bottom-right-radius:4px;font-weight:500}
+.ck-msg time{display:block;font-size:10px;opacity:.6;margin-top:4px;text-align:right}
+.ck-typing{display:flex;gap:4px;align-items:center}
+.ck-typing i{width:7px;height:7px;border-radius:50%;background:var(--ck-mut);animation:ck-blink 1s infinite}
+.ck-typing i:nth-child(2){animation-delay:.2s}
+.ck-typing i:nth-child(3){animation-delay:.4s}
+@keyframes ck-blink{0%,100%{opacity:.25}50%{opacity:1}}
+.ck-chat-sug{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 14px 0;flex:none}
+.ck-chat-sug::-webkit-scrollbar{display:none}
+.ck-chat-f{display:flex;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));flex:none}
+
+/* tabela de dados das ferramentas */
+.ck-dtable{overflow-x:auto}
+.ck-dtable table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:520px}
+.ck-dtable th{text-align:left;font-size:10.5px;letter-spacing:.07em;color:var(--ck-mut);font-weight:700;padding:11px 13px;border-bottom:1px solid var(--ck-line);text-transform:uppercase;white-space:nowrap}
+.ck-dtable td{padding:10px 13px;border-top:1px solid var(--ck-line)}
+.ck-dtable tbody tr:first-child td{border-top:0}
+.ck-dtable td:first-child{font-weight:600}
