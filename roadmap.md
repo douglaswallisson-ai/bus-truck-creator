@@ -4,3 +4,8 @@
 - [x] Conferir telas e interações
 
 - [ ] Reorganizar experiência como aplicativo de celular e verificar navegação inferior
+
+# Apresentação comercial SS
+- [ ] Criar estrutura comercial com identidade SS e imagens oficiais
+- [ ] Adicionar navegação, visão geral, notas, apresentação e exportação para PDF
+- [ ] Verificar slides, interações e versão para impressão
