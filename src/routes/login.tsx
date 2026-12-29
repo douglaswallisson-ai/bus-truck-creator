@@ -1,144 +1,147 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { Eye, EyeOff, LogIn, ShieldCheck, Truck, UserRound } from "lucide-react";
-import { getUser, login, type Role } from "@/lib/auth";
-import selma from "@/assets/selma-portrait.png";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { casaDe, getUser, identificar, login, type Perfil, type User } from "@/lib/auth";
+import logo from "@/assets/ss-logo-oficial.png";
+import estrada from "@/assets/app/estrada.webp";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Entrar | SS Telemática" },
-      { name: "description", content: "Acesse o app da SS Telemática como gestor ou motorista." },
+      { name: "description", content: "Acesse o app da SS Telemática." },
     ],
   }),
   component: LoginPage,
 });
 
-const PROFILES: Record<Role, { name: string; sub: string; user: string }> = {
-  gestor: { name: "Douglas Morais", sub: "Gestor de frota", user: "douglas.morais" },
-  motorista: { name: "João Silva", sub: "Motorista · SS-1038", user: "joao.silva" },
+/* Pessoas de exemplo: uma para cada perfil que o app reconhece. */
+const PESSOA: Record<Perfil, User> = {
+  ss: { role: "gestor", name: "Douglas Morais", ss: true },
+  gestor: { role: "gestor", name: "Ana Ribeiro", client: "piloto" },
+  motorista: { role: "motorista", name: "João Silva", client: "piloto", driverId: "SS-1038" },
+};
+const TESTE = ["douglas.morais", "ana.ribeiro", "000.000.000-00"];
+
+/** Só números: aplica a máscara de CPF enquanto a pessoa digita. */
+const mascara = (v: string) => {
+  if (!/^[\d.\-\s]+$/.test(v)) return v;
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  return d
+    .replace(/^(\d{3})(\d)/, "$1.$2")
+    .replace(/^(\d{3}\.\d{3})(\d)/, "$1.$2")
+    .replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/, "$1-$2");
 };
 
 function LoginPage() {
   const navigate = useNavigate();
-  const [role, setRole] = useState<Role>("gestor");
-  const [user, setUser] = useState(PROFILES.gestor.user);
-  const [pass, setPass] = useState("demo1234");
-  const [show, setShow] = useState(false);
+  const [quem, setQuem] = useState("");
+  const [senha, setSenha] = useState("");
+  const [ver, setVer] = useState(false);
+  const [erro, setErro] = useState("");
+  const [esqueci, setEsqueci] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset["ckMode"] = "light";
     const u = getUser();
-    if (u) navigate({ to: u.role === "motorista" ? "/motorista" : "/" });
+    if (u) navigate({ to: casaDe(u) });
   }, [navigate]);
 
-  const pick = (r: Role) => {
-    setRole(r);
-    setUser(PROFILES[r].user);
-  };
-
-  const enter = (e?: { preventDefault: () => void }) => {
-    e?.preventDefault();
+  const entrar = (e: FormEvent) => {
+    e.preventDefault();
+    const perfil = identificar(quem);
+    if (perfil === "motorista" && quem.replace(/\D/g, "").length !== 11) {
+      setErro("Confira o CPF: ele precisa ter 11 números.");
+      return;
+    }
     setBusy(true);
-    const p = PROFILES[role];
-    login({
-      role,
-      name: p.name,
-      ...(role === "motorista" ? { driverId: "SS-1038" } : {}),
-    });
-    setTimeout(() => navigate({ to: role === "motorista" ? "/motorista" : "/" }), 350);
+    login(PESSOA[perfil]);
+    setTimeout(() => navigate({ to: casaDe(PESSOA[perfil]) }), 350);
   };
 
   return (
-    <div className="cockpit ck-login" data-mode="light">
-      <div className="ck-login-box">
-        <div className="ck-brand ck-login-brand">
-          <i>
-            <span>SS</span>
-          </i>
-          SS<em>Telemática</em>
-        </div>
-        <p className="ck-login-sub">Inteligência que move sua frota</p>
-
-        <form className="ck-card ck-pad ck-login-card" onSubmit={enter}>
-          <strong className="ck-login-h">Como você quer entrar?</strong>
-          <div className="ck-roles">
-            <button
-              type="button"
-              className="ck-role"
-              aria-pressed={role === "gestor"}
-              onClick={() => pick("gestor")}
-            >
-              <span className="ck-vi">
-                <ShieldCheck size={20} />
-              </span>
-              <strong>Gestor</strong>
-              <small>Vê toda a operação</small>
-            </button>
-            <button
-              type="button"
-              className="ck-role"
-              aria-pressed={role === "motorista"}
-              onClick={() => pick("motorista")}
-            >
-              <span className="ck-vi">
-                <Truck size={20} />
-              </span>
-              <strong>Motorista</strong>
-              <small>Checklist, ponto e viagens</small>
-            </button>
-          </div>
-
-          <label className="ck-field">
-            <small>Usuário</small>
-            <div className="ck-search">
-              <UserRound size={16} />
+    <div className="cockpit en" data-mode="light">
+      <div className="en-foto">
+        <img src={estrada} alt="Caminhão e ônibus da SS Telemática na estrada" />
+      </div>
+      <main className="en-folha">
+        <form className="en-form" onSubmit={entrar}>
+          <img className="en-logo" src={logo} alt="SS Telemática" width={366} height={113} />
+          <h1>Entre na sua conta</h1>
+          <label className="en-campo">
+            <span>CPF, usuário ou e-mail</span>
+            <span className="en-in">
               <input
-                value={user}
-                onChange={(e) => setUser(e.target.value)}
+                value={quem}
+                onChange={(e) => {
+                  setQuem(mascara(e.target.value));
+                  setErro("");
+                }}
                 autoComplete="username"
-                placeholder="seu.usuario"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={erro !== ""}
+                aria-describedby={erro ? "en-erro" : undefined}
               />
-            </div>
+            </span>
           </label>
-          <label className="ck-field">
-            <small>Senha</small>
-            <div className="ck-search">
+          {erro && (
+            <p className="en-erro" id="en-erro" role="alert">
+              {erro}
+            </p>
+          )}
+          <label className="en-campo">
+            <span>Senha</span>
+            <span className="en-in">
               <input
-                type={show ? "text" : "password"}
-                value={pass}
-                onChange={(e) => setPass(e.target.value)}
+                type={ver ? "text" : "password"}
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
                 autoComplete="current-password"
-                placeholder="••••••••"
               />
               <button
                 type="button"
-                onClick={() => setShow((s) => !s)}
-                aria-label={show ? "Ocultar senha" : "Mostrar senha"}
+                onClick={() => setVer((v) => !v)}
+                aria-label={ver ? "Ocultar senha" : "Mostrar senha"}
               >
-                {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                {ver ? <EyeOff size={20} /> : <Eye size={20} />}
               </button>
-            </div>
+            </span>
           </label>
-
-          <button type="submit" className="ck-btn" disabled={busy || !user || !pass}>
-            <LogIn size={17} />
-            {busy ? "Entrando…" : `Entrar como ${role === "gestor" ? "gestor" : "motorista"}`}
+          <button type="submit" className="en-go" disabled={busy || !quem.trim() || !senha}>
+            {busy ? "Entrando…" : "Entrar"}
+            {!busy && <ArrowRight size={19} />}
           </button>
-          <small className="ck-login-note">
-            Acesso demonstrativo: qualquer usuário e senha funcionam.
-          </small>
+          <button type="button" className="en-link" onClick={() => setEsqueci((v) => !v)}>
+            Esqueci minha senha
+          </button>
+          {esqueci && (
+            <p className="en-nota" role="status">
+              Nesta demonstração qualquer senha funciona. Na versão final, você recebe um link para
+              criar outra.
+            </p>
+          )}
         </form>
-
-        <div className="ck-card ck-selma ck-login-selma">
-          <img src={selma} alt="" />
-          <p>
-            <strong>SELMA</strong>
-            <b>Bem-vindo de volta!</b> Escolha o perfil para ver o app do jeito certo para você.
-          </p>
-        </div>
-      </div>
+        <details className="en-teste">
+          <summary>Acessos de demonstração</summary>
+          <div>
+            {TESTE.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  setQuem(t);
+                  setSenha("demonstracao");
+                  setErro("");
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </details>
+      </main>
     </div>
   );
 }

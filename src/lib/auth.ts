@@ -7,6 +7,10 @@ export type User = {
   name: string;
   /** Matrícula/identificação do motorista (quando role === "motorista") */
   driverId?: string;
+  /** Equipe da SS: escolhe o cliente antes de ver a operação */
+  ss?: boolean;
+  /** Cliente ativo (id em lib/clients.ts) */
+  client?: string;
 };
 
 const KEY = "ss-user";
@@ -29,6 +33,30 @@ export function login(u: User) {
   } catch {
     /* sem acesso ao armazenamento */
   }
+}
+
+export type Perfil = "ss" | "gestor" | "motorista";
+
+/** Descobre quem está entrando, sem perguntar.
+ * DEMONSTRAÇÃO: aqui a regra olha só o texto digitado. Na versão real quem responde o perfil é o
+ * backend, depois de conferir a senha; o app nunca decide sozinho o que a pessoa pode ver. */
+export function identificar(texto: string): Perfil {
+  const t = texto.trim().toLowerCase();
+  if (/^[\d.\-\s]+$/.test(t)) return "motorista";
+  if (t === "douglas.morais" || t.endsWith("@sstelematica.com.br")) return "ss";
+  return "gestor";
+}
+
+/** Casa de cada perfil. */
+export function casaDe(u: User) {
+  if (u.role === "motorista") return "/motorista" as const;
+  return u.ss && !u.client ? ("/clientes" as const) : ("/" as const);
+}
+
+/** Troca o cliente ativo do usuário logado. */
+export function setClient(id: string) {
+  const u = getUser();
+  if (u) login({ ...u, client: id });
 }
 
 export function logout() {

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import selma from "@/assets/selma-portrait.png";
 import { getUser, loadJSON, logout, saveJSON, todayKey } from "@/lib/auth";
+import { Beta } from "@/components/beta";
 import { SelmaChat } from "@/components/selma-chat";
 import {
   CHECKLIST,
@@ -121,6 +122,9 @@ const nav: { name: string; short: string; path: string; icon: typeof Home | null
   { name: "Ponto", short: "Ponto", path: "/motorista/ponto", icon: Clock, view: "ponto" },
   { name: "Escala", short: "Escala", path: "/motorista/escala", icon: CalendarDays, view: "escala" },
 ];
+
+/* Ainda não existem na plataforma */
+const BETA_VIEWS = new Set<string>(["checklist", "ponto", "qr"]);
 
 export function DriverApp({ view = "home" }: { view?: View }) {
   const navigate = useNavigate();
@@ -236,7 +240,10 @@ export function DriverApp({ view = "home" }: { view?: View }) {
             SS<em>Telemática</em>
           </Link>
           <div className="ck-title">
-            <h1>{scr.title}</h1>
+            <h1>
+              {scr.title}
+              {BETA_VIEWS.has(view) && <Beta />}
+            </h1>
             <small>{scr.sub}</small>
           </div>
           <div className="ck-actions">
@@ -257,7 +264,10 @@ export function DriverApp({ view = "home" }: { view?: View }) {
         </header>
         <main className="ck-content">
           <div className="ck-mtitle">
-            <h1>{scr.title}</h1>
+            <h1>
+              {scr.title}
+              {BETA_VIEWS.has(view) && <Beta />}
+            </h1>
             <small>{scr.sub}</small>
           </div>
           {scr.node}
@@ -348,7 +358,7 @@ function HomeScreen({
       <div className="ck-tiles">
         <Link to="/motorista/ponto" className="ck-tile">
           <small>
-            <Clock size={13} /> Ponto
+            <Clock size={13} /> Ponto <Beta />
           </small>
           <b className={batidas.length >= 4 ? "ck-good" : ""} style={{ fontSize: 17 }}>
             {batidas.length >= 4 ? "Completo" : (proxima ?? "Completo")}
@@ -357,7 +367,7 @@ function HomeScreen({
         </Link>
         <Link to="/motorista/checklist" className="ck-tile">
           <small>
-            <ClipboardCheck size={13} /> Checklist
+            <ClipboardCheck size={13} /> Checklist <Beta />
           </small>
           <b className={checklist ? "ck-good" : "ck-mid"} style={{ fontSize: 17 }}>
             {checklist ? "Enviado" : "Pendente"}
@@ -366,7 +376,7 @@ function HomeScreen({
         </Link>
         <Link to="/motorista/qr" className="ck-tile">
           <small>
-            <Truck size={13} /> Veículo
+            <Truck size={13} /> Veículo <Beta />
           </small>
           <b className={vinculo ? "ck-good" : ""} style={{ fontSize: 17 }}>
             {vinculo ? vinculo.veiculo : "Identificar"}
@@ -382,7 +392,7 @@ function HomeScreen({
         <div>
           <strong>
             Sua condução: nota <b className={scoreClass(VIAGEM.nota)}>{VIAGEM.nota}</b> ·{" "}
-            {RANKING.findIndex((r) => r.eu) + 1}º de {RANKING.length}
+            {RANKING.posicao}º de {RANKING.total}
           </strong>
           <small>Subiu 1 posição esta semana · toque para ver o ranking</small>
         </div>
@@ -968,7 +978,6 @@ function QrScreen({
 /* Selma: feedback + ranking                                           */
 /* ------------------------------------------------------------------ */
 function SelmaScreen({ onChat }: { onChat: () => void }) {
-  const pos = RANKING.findIndex((r) => r.eu) + 1;
   const max = 100;
   const pts = EVOLUCAO.map(
     (v, i) => `${(i * (100 / (EVOLUCAO.length - 1))).toFixed(1)},${(36 - (v / max) * 34).toFixed(1)}`,
@@ -987,11 +996,13 @@ function SelmaScreen({ onChat }: { onChat: () => void }) {
       </section>
 
       <button className="ck-btn" onClick={onChat}>
-        <MessageSquare size={17} /> Conversar com a Selma
+        <MessageSquare size={17} /> Conversar com a Selma <Beta />
       </button>
 
       <div className="ck-sec">
-        <span>ÚLTIMA VIAGEM</span>
+        <span>
+          ÚLTIMA VIAGEM <Beta />
+        </span>
       </div>
       <section className="ck-card ck-pad">
         <div className="ck-row">
@@ -1083,7 +1094,7 @@ function SelmaScreen({ onChat }: { onChat: () => void }) {
         </span>
         <div>
           <strong>
-            Você está em {pos}º de {RANKING.length} motoristas
+            Você está em {RANKING.posicao}º de {RANKING.total} motoristas
           </strong>
           <small>Subiu 1 posição em relação à semana passada</small>
         </div>
@@ -1091,27 +1102,33 @@ function SelmaScreen({ onChat }: { onChat: () => void }) {
           <polyline points={pts} fill="none" stroke="var(--ck-cyan)" strokeWidth="2" />
         </svg>
       </section>
-      <section className="ck-card">
-        {RANKING.map((r, i) => (
-          <div key={r.nome} className={`ck-rank ${r.eu ? "me" : ""}`}>
-            <span className="ck-pos ck-num">{i + 1}</span>
-            <span className="ck-av">
-              {r.nome
-                .split(" ")
-                .map((w) => w[0])
-                .join("")
-                .slice(0, 2)}
-            </span>
-            <div>
-              <strong>
-                {r.nome} {r.eu && <span className="ck-tag">você</span>}
-              </strong>
-              <small>média dos últimos 7 dias</small>
+      <section className="ck-card ck-bench">
+        {(
+          [
+            ["Sua nota", VIAGEM.nota, "var(--ck-cyan)"],
+            ["Benchmark", RANKING.benchmark, "var(--ck-mut)"],
+          ] as const
+        ).map(([l, n, c]) => (
+          <div key={l}>
+            <span>{l}</span>
+            <b className="ck-num">{n}</b>
+            <div className="ck-bar">
+              <span style={{ width: `${n}%`, background: c }} />
             </div>
-            <b className={`ck-score ${scoreClass(r.score)}`}>{r.score}</b>
           </div>
         ))}
       </section>
+      <div className="ck-sec">
+        <span>3 MAIORES NOTAS</span>
+      </div>
+      <div className="ck-top3">
+        {RANKING.top3.map((n, i) => (
+          <div key={i} className="ck-card">
+            <small>{i + 1}º lugar</small>
+            <b className="ck-num ck-good">{n}</b>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -112,7 +112,7 @@ const REGRAS: Record<Perfil, Regra[]> = {
     {
       chaves: ["ranking", "posição", "posicao", "colegas"],
       resposta:
-        "Você está em 4º de 8 motoristas, subiu 1 posição em relação à semana passada! O 3º lugar (Antônio, 88 pontos) está a 6 pontos de você. 🏁",
+        "Você está em 4º de 8 motoristas, subiu 1 posição em relação à semana passada! O 3º lugar tem 88 pontos, 6 a mais que você. 🏁",
     },
     {
       chaves: ["qr", "código", "codigo", "identificar", "veículo", "veiculo"],

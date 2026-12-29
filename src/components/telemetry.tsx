@@ -1,11 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
   Bell,
   Bus,
   CalendarClock,
   Check,
+  ChevronsUpDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -18,6 +19,7 @@ import {
   Leaf,
   LifeBuoy,
   LogOut,
+  Mail,
   Map as MapIcon,
   MessageSquare,
   Search,
@@ -34,6 +36,10 @@ import selma from "@/assets/selma-portrait.png";
 import { getUser, loadJSON, logout, todayKey } from "@/lib/auth";
 import { SelmaChat } from "@/components/selma-chat";
 import { FERRAMENTAS } from "@/components/tools-data";
+import { Beta, BETA_TOOLS } from "@/components/beta";
+import { LiveMap } from "@/components/live-map";
+import { POSICOES } from "@/lib/posicoes";
+import { CLIENTS, clientById, monogram, total, type Client } from "@/lib/clients";
 
 /* ------------------------------------------------------------------ */
 /* Dados demonstrativos (sem conexão com a operação real)              */
@@ -59,8 +65,8 @@ type Vehicle = {
   loc: string;
   upd: string;
   bus: boolean;
-  mx: number;
-  my: number;
+  at: [number, number];
+  trail?: [number, number][];
 };
 type Alert = {
   id: number;
@@ -78,8 +84,7 @@ const ST: Record<St, { l: string; c: string }> = {
   off: { l: "Offline", c: "var(--ck-mut)" },
   maint: { l: "Manutenção", c: "var(--ck-maint)" },
 };
-const COUNT: Partial<Record<Filter, number>> = { all: 128, mov: 86, stop: 26, off: 16 };
-const vehicles: Vehicle[] = [
+const baseVehicles: Omit<Vehicle, "at" | "loc" | "trail">[] = [
   {
     id: "SS-1024",
     plate: "RTH4B28",
@@ -96,11 +101,8 @@ const vehicles: Vehicle[] = [
     yellow: 15,
     red: 4,
     km: 286,
-    loc: "Rod. Presidente Dutra, km 154",
     upd: "há 30 s",
     bus: false,
-    mx: 286,
-    my: 362,
   },
   {
     id: "SS-1038",
@@ -118,11 +120,8 @@ const vehicles: Vehicle[] = [
     yellow: 27,
     red: 15,
     km: 212,
-    loc: "Rod. Anhanguera, km 98",
     upd: "há 30 s",
     bus: true,
-    mx: 132,
-    my: 205,
   },
   {
     id: "SS-1042",
@@ -140,11 +139,8 @@ const vehicles: Vehicle[] = [
     yellow: 17,
     red: 4,
     km: 94,
-    loc: "Centro de distribuição, Campinas",
     upd: "há 1 min",
     bus: false,
-    mx: 84,
-    my: 156,
   },
   {
     id: "SS-1056",
@@ -162,11 +158,8 @@ const vehicles: Vehicle[] = [
     yellow: 20,
     red: 8,
     km: 131,
-    loc: "Av. Brasil, São Paulo",
     upd: "há 30 s",
     bus: true,
-    mx: 212,
-    my: 440,
   },
   {
     id: "SS-1061",
@@ -184,11 +177,8 @@ const vehicles: Vehicle[] = [
     yellow: 22,
     red: 8,
     km: 0,
-    loc: "Oficina central, Jundiaí",
     upd: "há 3 h",
     bus: false,
-    mx: 172,
-    my: 282,
   },
   {
     id: "SS-1080",
@@ -206,16 +196,13 @@ const vehicles: Vehicle[] = [
     yellow: 24,
     red: 10,
     km: 157,
-    loc: "Rod. Castello Branco, km 41",
     upd: "há 2 h",
     bus: true,
-    mx: 104,
-    my: 404,
   },
 ];
 const tasks = [
   {
-    title: "Treinar motorista João Silva",
+    title: "Treinar motorista",
     desc: "Acelerações e frenagens bruscas acima da média da frota.",
     metric: "Eventos de risco",
     from: "18",
@@ -239,14 +226,14 @@ const tasks = [
     tag: "Economia",
   },
 ];
-const alerts: Alert[] = [
+const baseAlerts: Alert[] = [
   {
     id: 1,
     sev: "crit",
     icon: TriangleAlert,
     v: "SS-1038",
     t: "Excesso de velocidade",
-    d: "97 km/h em trecho de 80 km/h na Rod. Anhanguera.",
+    d: "97 km/h em trecho de 80 km/h. Local: {loc}.",
     w: "há 4 min",
   },
   {
@@ -255,7 +242,7 @@ const alerts: Alert[] = [
     icon: Activity,
     v: "SS-1038",
     t: "3 frenagens bruscas em 10 min",
-    d: "Ônibus com passageiros, sentido Campinas.",
+    d: "Ônibus com passageiros. Local: {loc}.",
     w: "há 9 min",
   },
   {
@@ -264,7 +251,7 @@ const alerts: Alert[] = [
     icon: Fuel,
     v: "SS-1042",
     t: "Motor ligado parado há 38 min",
-    d: "Ociosidade no CD Campinas. Cerca de 1,4 L de diesel.",
+    d: "Local: {loc}. Cerca de 1,4 L de diesel.",
     w: "há 12 min",
   },
   {
@@ -273,7 +260,7 @@ const alerts: Alert[] = [
     icon: Signal,
     v: "SS-1080",
     t: "Sem sinal há 2 horas",
-    d: "Última posição na Rod. Castello Branco, km 41.",
+    d: "Última posição: {loc}.",
     w: "há 2 h",
   },
   {
@@ -282,7 +269,7 @@ const alerts: Alert[] = [
     icon: Wrench,
     v: "SS-1061",
     t: "Em manutenção",
-    d: "Previsão de liberação hoje às 16h, oficina central de Jundiaí.",
+    d: "Previsão de liberação hoje às 16h. Local: {loc}.",
     w: "há 3 h",
   },
 ];
@@ -384,13 +371,83 @@ const toolGroups = [
       "Veículos",
     ],
   },
-  { icon: FileText, name: "Relatórios", items: ["Operacionais", "Telemetria", "Central de relatórios"] },
+  {
+    icon: FileText,
+    name: "Relatórios",
+    items: ["Operacionais", "Telemetria", "Central de relatórios"],
+  },
   { icon: Leaf, name: "Emissão de CO₂", items: ["Painel de emissões"] },
   { icon: LifeBuoy, name: "Suporte", items: ["Selma", "Central de ajuda"] },
 ];
 
 /* Estado compartilhado entre as rotas (cada rota monta o componente de novo) */
 const shared: Record<string, unknown> = {};
+/** Chamar ao trocar de cliente ou sair: filtro, seleção e alertas são do cliente anterior. */
+export function resetShared() {
+  for (const k of Object.keys(shared)) delete shared[k];
+}
+
+/* Amostra de cada cliente: códigos, placas e motoristas próprios. */
+const NOMES = [
+  "Lucas",
+  "Fernanda",
+  "André",
+  "Patrícia",
+  "Bruno",
+  "Helena",
+  "Diego",
+  "Sônia",
+  "Renato",
+  "Camila",
+  "Otávio",
+];
+const SOBRENOMES = ["Moreira", "Pacheco", "Nunes", "Farias", "Barros", "Queiroz", "Siqueira"];
+function dataFor(c: Client) {
+  const s = c.shift;
+  const code = (id: string) => `SS-${Number(id.slice(3)) + s * 100}`;
+  const vehicles: Vehicle[] = baseVehicles.map((b, i) => {
+    const v = { ...b, ...POSICOES[c.id]![i]! };
+    return s === 0
+      ? v
+      : {
+          ...v,
+          id: code(v.id),
+          plate: `${String.fromCharCode(65 + s * 3)}${v.plate.slice(1, 3)}${v.plate.slice(3, 6)}${(Number(v.plate[6]) + s) % 10}`,
+          driver: `${NOMES[(s * 2 + i) % NOMES.length]} ${SOBRENOMES[(s + i) % SOBRENOMES.length]}`,
+          score: Math.max(60, Math.min(98, v.score + c.score - 92)),
+        };
+  });
+  // sem crítico no cliente, a amostra também não mostra nenhum
+  const alerts = baseAlerts
+    .filter((a) => a.sev !== "crit" || a.id <= c.crit)
+    .map((a) => ({
+      ...a,
+      v: code(a.v),
+      d: a.d.replace("{loc}", vehicles.find((v) => v.id === code(a.v))?.loc ?? ""),
+    }));
+  const COUNT: Partial<Record<Filter, number>> = {
+    all: total(c),
+    mov: c.mov,
+    stop: c.stop,
+    off: c.off,
+  };
+  return { vehicles, alerts, COUNT, hotId: code("SS-1038") };
+}
+
+/* Condução por período. A plataforma calcula sempre até ontem. */
+type Dias = 7 | 30 | 90;
+const PERIODO: Record<
+  Dias,
+  { d: number; g: number; y: number; fr: number; oc: string; vel: number; ac: number }
+> = {
+  7: { d: 0, g: 62, y: 27, fr: 24, oc: "8,2", vel: 7, ac: 31 },
+  30: { d: -2, g: 60, y: 28, fr: 109, oc: "8,6", vel: 26, ac: 142 },
+  90: { d: -4, g: 57, y: 30, fr: 351, oc: "9,1", vel: 88, ac: 447 },
+};
+const saudacao = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+};
 function useShared<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void] {
   const [val, setVal] = useState<T>(() => (key in shared ? (shared[key] as T) : initial));
   const set = (v: T | ((p: T) => T)) =>
@@ -402,7 +459,6 @@ function useShared<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => vo
   return [val, set];
 }
 
-const byId = (id: string) => vehicles.find((v) => v.id === id)!;
 const fmt = (n: number) => String(n).replace(".", ",");
 const scoreClass = (s: number) => (s >= 88 ? "ck-good" : s >= 80 ? "ck-mid" : "ck-bad");
 const initials = (n: string) =>
@@ -420,21 +476,31 @@ function semi(cx: number, cy: number, r: number, f: number) {
 export function Telemetry({ view = "Visão geral" }: { view?: string }) {
   const navigate = useNavigate();
   const mode = "light"; // o app usa somente o tema claro
+  const user = typeof window !== "undefined" ? getUser() : null;
+  const client = clientById(user?.client) ?? CLIENTS[0]!;
+  const { vehicles, alerts, COUNT, hotId } = useMemo(() => dataFor(client), [client]);
+  const byId = (id: string) => vehicles.find((v) => v.id === id) ?? vehicles[1]!;
+  const [dias, setDias] = useShared<Dias>("dias", 7);
+  const [avisados, setAvisados] = useShared<number[]>("avisados", []);
   const [done, setDone] = useShared<number[]>("done", []);
   const [treated, setTreated] = useShared<number[]>("treated", []);
   const [filter, setFilter] = useShared<Filter>("filter", "all");
-  const [sel, setSel] = useShared<string>("sel", "SS-1038");
+  const [sel, setSel] = useShared<string>("sel", hotId);
   const [query, setQuery] = useState("");
-  const [zoom, setZoom] = useState(1);
+  const [focusMap] = useState(() => shared["focusMap"] === true);
+  useEffect(() => {
+    delete shared["focusMap"];
+  }, []);
   const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [toolGroup, setToolGroup] = useState<string | null>(null);
   const [toolSel, setToolSel] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
-  const userName = (typeof window !== "undefined" && getUser()?.name) || "Douglas Morais";
+  const userName = user?.name ?? "Gestor";
   const sair = () => {
     logout();
+    resetShared();
     navigate({ to: "/login" });
   };
 
@@ -448,7 +514,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
   }, [toast]);
 
   const openAlerts = alerts.filter((a) => !treated.includes(a.id));
-  const hot = !treated.includes(1);
+  const hot = client.crit > 0 && !treated.includes(1);
   const pending = tasks.length - done.length;
   const copy = (t: string) =>
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
@@ -460,12 +526,27 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
     navigate({ to: "/frota" });
   };
   const showOnMap = (id: string) => {
+    shared["focusMap"] = true;
     setSel(id);
     setFilter("all");
     setVehicleId(null);
     navigate({ to: "/mapa" });
   };
 
+  const ClientBtn = user?.ss ? (
+    <button
+      className="ck-client"
+      onClick={() => navigate({ to: "/clientes" })}
+      aria-label={`Cliente ${client.name}. Trocar cliente`}
+    >
+      <span className="cl-mono">{monogram(client.name)}</span>
+      <span>
+        <strong>{client.name}</strong>
+        <small>Trocar cliente</small>
+      </span>
+      <ChevronsUpDown size={15} style={{ flex: "none", color: "var(--ck-mut)" }} />
+    </button>
+  ) : null;
   const ThemeBtn = null;
   const BellBtn = (
     <button className="ck-hb" onClick={() => setAlertsOpen(true)} aria-label="Alertas">
@@ -475,7 +556,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
   );
 
   const vRow = (v: Vehicle) => {
-    const isHot = v.id === "SS-1038" && hot;
+    const isHot = v.id === hotId && hot;
     return (
       <button className="ck-v" key={v.id} onClick={() => setVehicleId(v.id)}>
         <span className="ck-st" style={{ background: isHot ? "var(--ck-crit)" : ST[v.st].c }} />
@@ -552,7 +633,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
       <div className="ck-col">
         <div className="ck-greet">
           <span>
-            Bom dia, <b>Douglas</b>
+            {saudacao()}, <b>{userName.split(" ")[0]}</b> · {client.name}
           </span>
           <span className="ck-live">
             <i />
@@ -575,7 +656,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
               strokeLinecap="round"
             />
             <path
-              d={semi(150, 150, 112, 112 / 128)}
+              d={semi(150, 150, 112, (client.mov + client.stop) / total(client))}
               fill="none"
               stroke="url(#ck-g)"
               strokeWidth="16"
@@ -597,8 +678,8 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             </g>
           </svg>
           <div className="ck-gc">
-            <b className="ck-num">112</b>
-            <small>de 128 veículos em operação</small>
+            <b className="ck-num">{client.mov + client.stop}</b>
+            <small>de {total(client)} veículos em operação</small>
           </div>
         </div>
         <div className="ck-tiles">
@@ -619,7 +700,9 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             </span>
             <span>
               <strong>Excesso de velocidade</strong>
-              <small>SS-1038 · João Silva · Anhanguera</small>
+              <small>
+                {hotId} · {byId(hotId).driver} · {byId(hotId).loc}
+              </small>
             </span>
             <span className="ck-crit-sp ck-num">
               97<small> km/h</small>
@@ -657,10 +740,11 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
           <div>
             <small>Condução segura</small>
             <b className="ck-num">
-              92<em>/100</em>
+              {client.score}
+              <em>/100</em>
             </b>
             <div className="ck-bar" style={{ marginTop: 14 }}>
-              <span style={{ width: "92%" }} />
+              <span style={{ width: `${client.score}%` }} />
             </div>
             <span className="ck-up ck-block">▲ 5 pontos</span>
           </div>
@@ -704,138 +788,26 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
     </div>
   );
 
-  const roads = [
-    "M212 440 C185 350 150 270 84 150 L50 -10",
-    "M220 436 C205 345 175 262 104 140 L80 -10",
-    "M212 440 C255 405 300 360 360 315",
-    "M212 440 C150 425 95 410 -10 402",
-    "M212 440 C230 340 255 210 300 -10",
-    "M212 440 C220 500 230 560 240 640",
-  ];
   const selected = byId(sel);
   const map = (
     <div className="ck-mapbox">
-      <svg
-        className="ck-map"
-        viewBox="0 0 340 620"
-        preserveAspectRatio="xMidYMid slice"
-        role="img"
-        aria-label="Mapa ilustrativo da região de São Paulo"
-      >
-        <g transform={`translate(${170 - 170 * zoom} ${300 - 300 * zoom}) scale(${zoom})`}>
-          <rect x="-400" y="-200" width="1140" height="1020" fill="var(--ck-land)" />
-          <path
-            d="M150 520 C190 500 240 510 270 540 C300 570 260 640 200 640 C150 640 120 560 150 520z"
-            fill="var(--ck-water)"
-          />
-          <path d="M20 250 C40 240 70 245 70 262 C70 280 40 284 26 276z" fill="var(--ck-water)" />
-          <g fill="none" strokeLinecap="round">
-            <g stroke="var(--ck-road2)" strokeWidth="10">
-              {roads.map((d) => (
-                <path key={d} d={d} />
-              ))}
-              <circle cx="212" cy="440" r="42" />
-            </g>
-            <g stroke="var(--ck-road)" strokeWidth="6">
-              {roads.map((d) => (
-                <path key={d} d={d} />
-              ))}
-              <circle cx="212" cy="440" r="42" />
-            </g>
-            <path
-              d="M84 156 C120 200 140 240 172 282 S200 380 212 440"
-              stroke="var(--ck-cyan)"
-              strokeWidth="3.5"
-              strokeDasharray="5 5"
-            />
-          </g>
-          <g
-            fontFamily="Inter, system-ui, sans-serif"
-            fontSize="10"
-            fontWeight="700"
-            fill="var(--ck-label)"
-            letterSpacing=".06em"
-          >
-            <text x="18" y="132">
-              CAMPINAS
-            </text>
-            <text x="186" y="262">
-              JUNDIAÍ
-            </text>
-            <text x="232" y="474">
-              SÃO PAULO
-            </text>
-            <text x="10" y="388">
-              SOROCABA
-            </text>
-            <text x="270" y="300">
-              S. J. CAMPOS
-            </text>
-          </g>
-          {vehicles.filter(matches).map((v) => {
-            const on = v.id === sel;
-            const col = v.id === "SS-1038" && hot ? "var(--ck-crit)" : ST[v.st].c;
-            return (
-              <g
-                key={v.id}
-                className="ck-pin"
-                tabIndex={0}
-                role="button"
-                aria-label={`${v.id}, ${ST[v.st].l}`}
-                onClick={() => setSel(v.id)}
-                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setSel(v.id)}
-              >
-                {on && <circle cx={v.mx} cy={v.my} r="26" fill={col} opacity=".22" />}
-                <circle
-                  cx={v.mx}
-                  cy={v.my}
-                  r={on ? 16 : 13}
-                  fill={col}
-                  stroke="var(--ck-card)"
-                  strokeWidth="3"
-                />
-                <text
-                  x={v.mx}
-                  y={v.my + 4}
-                  textAnchor="middle"
-                  fontFamily="Barlow Semi Condensed, system-ui"
-                  fontWeight="700"
-                  fontSize={on ? 12 : 10.5}
-                  fill="#fff"
-                >
-                  {v.st === "mov" ? v.spd : v.st === "stop" ? "P" : v.st === "maint" ? "M" : "—"}
-                </text>
-                {on && (
-                  <g transform={`translate(${v.mx} ${v.my - 30})`}>
-                    <rect x="-34" y="-11" width="68" height="21" rx="10.5" fill="var(--ck-fg)" />
-                    <text
-                      textAnchor="middle"
-                      y="4"
-                      fontFamily="Barlow Semi Condensed, system-ui"
-                      fontSize="12"
-                      fontWeight="700"
-                      fill="var(--ck-bg)"
-                    >
-                      {v.id}
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
-        </g>
-      </svg>
+      <LiveMap
+        pins={vehicles.filter(matches).map((v) => ({
+          id: v.id,
+          at: v.at,
+          ...(v.trail ? { trail: v.trail } : {}),
+          color: v.id === hotId && hot ? "var(--ck-crit)" : ST[v.st].c,
+          text:
+            v.st === "mov" ? String(v.spd) : v.st === "stop" ? "P" : v.st === "maint" ? "M" : "–",
+          label: `${v.id}, ${ST[v.st].l}, ${v.loc}`,
+        }))}
+        sel={sel}
+        focus={focusMap}
+        onSelect={setSel}
+      />
       <div className="ck-maptop">
         {searchBox("Buscar placa, veículo ou motorista")}
         {chips}
-      </div>
-      <div className="ck-zoom">
-        <button onClick={() => setZoom((z) => Math.min(1.9, z + 0.3))} aria-label="Aproximar">
-          +
-        </button>
-        <button onClick={() => setZoom((z) => Math.max(1, z - 0.3))} aria-label="Afastar">
-          −
-        </button>
       </div>
       {selected && (
         <section className="ck-sheet" aria-label="Veículo selecionado">
@@ -862,7 +834,10 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             </div>
             <div>
               <b className="ck-num">{selected.fuel}%</b>
-              <small>diesel</small>
+              <small>
+                diesel
+                <Beta />
+              </small>
             </div>
             <div>
               <b className="ck-num">{fmt(selected.kml)}</b>
@@ -878,7 +853,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
               className="ck-btn ghost"
               onClick={() => setToast(`Mensagem enviada a ${selected.driver} (exemplo)`)}
             >
-              <MessageSquare size={16} /> Mensagem
+              <MessageSquare size={16} /> Mensagem <Beta />
             </button>
             <button className="ck-btn" onClick={() => setVehicleId(selected.id)}>
               Abrir veículo <ChevronRight size={16} />
@@ -905,9 +880,23 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
   );
 
   const ranking = [...vehicles].sort((a, b) => b.score - a.score);
+  const per = PERIODO[dias];
+  const nota = client.score + per.d;
   const driving = (
     <div className="ck-cols">
       <div className="ck-col">
+        <div className="ck-chips" role="group" aria-label="Período">
+          {([7, 30, 90] as Dias[]).map((d) => (
+            <button
+              key={d}
+              className="ck-chip"
+              aria-pressed={dias === d}
+              onClick={() => setDias(d)}
+            >
+              {d} dias
+            </button>
+          ))}
+        </div>
         <div className="ck-gauge">
           <svg viewBox="0 0 300 165" aria-hidden="true">
             <path
@@ -918,7 +907,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
               strokeLinecap="round"
             />
             <path
-              d={semi(150, 150, 112, 0.92)}
+              d={semi(150, 150, 112, nota / 100)}
               fill="none"
               stroke="var(--ck-green)"
               strokeWidth="16"
@@ -926,8 +915,8 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             />
           </svg>
           <div className="ck-gc">
-            <b className="ck-num">92</b>
-            <small>nota da frota · ▲ 5 pontos</small>
+            <b className="ck-num">{nota}</b>
+            <small>nota da frota · até ontem</small>
           </div>
         </div>
         <div className="ck-card ck-pad">
@@ -936,19 +925,19 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             <span className="ck-wn">meta 75% na verde</span>
           </div>
           <div className="ck-bands">
-            <span style={{ flex: 62, background: "var(--ck-green)" }} />
-            <span style={{ flex: 27, background: "var(--ck-warn)" }} />
-            <span style={{ flex: 11, background: "var(--ck-crit)" }} />
+            <span style={{ flex: per.g, background: "var(--ck-green)" }} />
+            <span style={{ flex: per.y, background: "var(--ck-warn)" }} />
+            <span style={{ flex: 100 - per.g - per.y, background: "var(--ck-crit)" }} />
           </div>
           <div className="ck-bands-l">
             <span>
-              <b>62%</b> verde
+              <b>{per.g}%</b> verde
             </span>
             <span>
-              <b>27%</b> amarela
+              <b>{per.y}%</b> amarela
             </span>
             <span>
-              <b>11%</b> vermelha
+              <b>{100 - per.g - per.y}%</b> vermelha
             </span>
           </div>
         </div>
@@ -956,28 +945,32 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
           <div>
             <small>Frenagens bruscas</small>
             <b className="ck-num">
-              24<em>eventos</em>
+              {per.fr}
+              <em>eventos</em>
             </b>
             <span className="ck-up ck-block">▼ 18% no período</span>
           </div>
           <div>
             <small>Tempo ocioso</small>
             <b className="ck-num">
-              8,2<em>%</em>
+              {per.oc}
+              <em>%</em>
             </b>
             <span className="ck-up ck-block">▼ 3% no período</span>
           </div>
           <div>
             <small>Excessos de velocidade</small>
             <b className="ck-num">
-              7<em>eventos</em>
+              {per.vel}
+              <em>eventos</em>
             </b>
             <span className="ck-dn ck-block">▲ 2 no período</span>
           </div>
           <div>
             <small>Acelerações bruscas</small>
             <b className="ck-num">
-              31<em>eventos</em>
+              {per.ac}
+              <em>eventos</em>
             </b>
             <span className="ck-up ck-block">▼ 9%</span>
           </div>
@@ -1012,10 +1005,15 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
       <div className="ck-card ck-selma-hero">
         <img src={selma} alt="Selma" />
         <div>
-          <strong>AI OPS ADVISER</strong>
+          <strong>
+            PLANO DE AÇÃO <Beta />
+          </strong>
           <h2>O próximo passo da sua frota começa aqui.</h2>
         </div>
       </div>
+      <button className="ck-btn" onClick={() => setChatOpen(true)}>
+        <MessageSquare size={17} /> Conversar com a Selma
+      </button>
       <div className="ck-card ck-saving">
         <div>
           <small>Potencial de economia</small>
@@ -1038,7 +1036,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
                 <span className="ck-n ck-num">0{i + 1}</span>
                 <span className="ck-tag">{d ? "Concluída" : t.tag}</span>
               </div>
-              <h3>{t.title}</h3>
+              <h3>{i === 0 ? `${t.title} ${byId(hotId).driver}` : t.title}</h3>
               <p>{t.desc}</p>
               <div className="ck-impact">
                 <small>{t.metric}</small>
@@ -1066,8 +1064,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
   );
 
   const grupoSel = toolGroup ? toolGroups.find((g) => g.name === toolGroup) : undefined;
-  const ferramentaSel =
-    grupoSel && toolSel ? FERRAMENTAS[grupoSel.name]?.[toolSel] : undefined;
+  const ferramentaSel = grupoSel && toolSel ? FERRAMENTAS[grupoSel.name]?.[toolSel] : undefined;
 
   const abrirFerramenta = (grupo: string, nome: string) => {
     if (nome === "Plano de ação") {
@@ -1084,7 +1081,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
 
   /* Linhas vindas do app do motorista (registros reais do dia, no mesmo navegador) */
   const linhasDoApp = (nome: string): string[][] => {
-    if (typeof window === "undefined") return [];
+    if (typeof window === "undefined" || client.shift !== 0) return [];
     const dia = todayKey();
     if (nome === "Checklist") {
       const reg = loadJSON<{
@@ -1128,6 +1125,11 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             <ChevronLeft size={14} /> {grupoSel.name}
           </button>
         </div>
+        {BETA_TOOLS.has(`${grupoSel.name}/${toolSel}`) && (
+          <p className="ck-note">
+            <Beta /> Tela de demonstração: esta função ainda não funciona com dados reais.
+          </p>
+        )}
         <div className="ck-tiles">
           {ferramentaSel.kpis.map((k) => (
             <div key={k.label} className="ck-tile">
@@ -1169,64 +1171,65 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
         </small>
       </div>
     ) : grupoSel ? (
-    <div className="ck-stack">
-      <div>
-        <button
-          className="ck-chip"
-          onClick={() => {
-            setToolGroup(null);
-            setToolSel(null);
-          }}
-        >
-          <ChevronLeft size={14} /> Todas as ferramentas
-        </button>
+      <div className="ck-stack">
+        <div>
+          <button
+            className="ck-chip"
+            onClick={() => {
+              setToolGroup(null);
+              setToolSel(null);
+            }}
+          >
+            <ChevronLeft size={14} /> Todas as ferramentas
+          </button>
+        </div>
+        <div className="ck-apps">
+          {grupoSel.items.map((i) => (
+            <button key={i} className="ck-app" onClick={() => abrirFerramenta(grupoSel.name, i)}>
+              <span className="ck-vi">
+                <grupoSel.icon size={20} />
+              </span>
+              <strong>{i}</strong>
+              {BETA_TOOLS.has(`${grupoSel.name}/${i}`) && <Beta />}
+            </button>
+          ))}
+        </div>
       </div>
+    ) : (
       <div className="ck-apps">
-        {grupoSel.items.map((i) => (
-          <button key={i} className="ck-app" onClick={() => abrirFerramenta(grupoSel.name, i)}>
+        <button className="ck-app" onClick={() => setChatOpen(true)}>
+          <span className="ck-vi">
+            <MessageSquare size={20} />
+          </span>
+          <strong>Chat com a Selma</strong>
+          <small>assistente de IA</small>
+        </button>
+        <Link to="/conducao" className="ck-app">
+          <span className="ck-vi">
+            <Gauge size={20} />
+          </span>
+          <strong>Condução</strong>
+          <small>no aplicativo</small>
+        </Link>
+        {toolGroups.map((g) => (
+          <button
+            key={g.name}
+            className="ck-app"
+            onClick={() =>
+              g.items.length > 1 ? setToolGroup(g.name) : abrirFerramenta(g.name, g.items[0]!)
+            }
+          >
             <span className="ck-vi">
-              <grupoSel.icon size={20} />
+              <g.icon size={20} />
             </span>
-            <strong>{i}</strong>
+            <strong>{g.name}</strong>
+            <small>
+              {g.items.length} {g.items.length === 1 ? "ferramenta" : "ferramentas"}
+            </small>
           </button>
         ))}
       </div>
-    </div>
-  ) : (
-    <div className="ck-apps">
-      <button className="ck-app" onClick={() => setChatOpen(true)}>
-        <span className="ck-vi">
-          <MessageSquare size={20} />
-        </span>
-        <strong>Chat com a Selma</strong>
-        <small>assistente de IA</small>
-      </button>
-      <Link to="/conducao" className="ck-app">
-        <span className="ck-vi">
-          <Gauge size={20} />
-        </span>
-        <strong>Condução</strong>
-        <small>no aplicativo</small>
-      </Link>
-      {toolGroups.map((g) => (
-        <button
-          key={g.name}
-          className="ck-app"
-          onClick={() =>
-            g.items.length > 1 ? setToolGroup(g.name) : abrirFerramenta(g.name, g.items[0]!)
-          }
-        >
-          <span className="ck-vi">
-            <g.icon size={20} />
-          </span>
-          <strong>{g.name}</strong>
-          <small>
-            {g.items.length} {g.items.length === 1 ? "ferramenta" : "ferramentas"}
-          </small>
-        </button>
-      ))}
-    </div>
-  );
+    );
 
   const screens: Record<string, { node: ReactNode; title: string; sub: string; key: string }> = {
     "Visão geral": {
@@ -1238,16 +1241,21 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
     "Mapa ao vivo": {
       node: map,
       title: "Mapa ao vivo",
-      sub: "Posições demonstrativas · a cada 30 s",
+      sub: "Mapa real, posições de exemplo",
       key: "map",
     },
     "Minha frota": {
       node: fleet,
       title: "Frota",
-      sub: "Amostra de 6 dos 128 veículos",
+      sub: `Amostra de 6 dos ${total(client)} veículos`,
       key: "fleet",
     },
-    Condução: { node: driving, title: "Condução", sub: "Últimos 7 dias", key: "driving" },
+    Condução: {
+      node: driving,
+      title: "Condução",
+      sub: `Últimos ${dias} dias, até ontem`,
+      key: "driving",
+    },
     "Plano de ação": { node: plan, title: "Selma", sub: "Plano de ação da semana", key: "plan" },
     Mais: {
       node: tools,
@@ -1269,7 +1277,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
     (() => {
       const v = vehicle;
       const on = v.st === "mov" || v.st === "stop";
-      const isHot = v.id === "SS-1038" && hot;
+      const isHot = v.id === hotId && hot;
       const R = 104,
         cx = 150,
         cy = 128,
@@ -1384,15 +1392,24 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             </div>
             <div className="ck-ro">
               <div>
-                <small>Rotação</small>
+                <small>
+                  Rotação
+                  <Beta />
+                </small>
                 <b className="ck-num">{on ? v.rpm.toLocaleString("pt-BR") : "—"}</b>
               </div>
               <div>
-                <small>Diesel</small>
+                <small>
+                  Diesel
+                  <Beta />
+                </small>
                 <b className="ck-num">{v.fuel}%</b>
               </div>
               <div>
-                <small>Motor</small>
+                <small>
+                  Motor
+                  <Beta />
+                </small>
                 <b className="ck-num">{on ? `${v.temp}°` : "—"}</b>
               </div>
               <div>
@@ -1417,7 +1434,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
               className="ck-btn"
               onClick={() => setToast(`Mensagem enviada a ${v.driver} (exemplo)`)}
             >
-              <MessageSquare size={16} /> Mensagem
+              <MessageSquare size={16} /> Mensagem <Beta />
             </button>
           </div>
           <div className="ck-card ck-pad">
@@ -1470,8 +1487,9 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
       onClose={() => setAlertsOpen(false)}
       actions={ThemeBtn}
     >
+      <p className="ck-note">Ao marcar como visto, vale para todos os usuários deste cliente.</p>
       {openAlerts.length === 0 && (
-        <p className="ck-empty">Tudo tratado. Novos eventos chegam aqui e por notificação.</p>
+        <p className="ck-empty">Tudo visto. Novos eventos aparecem aqui.</p>
       )}
       {openAlerts.map((a) => (
         <article key={a.id} className={`ck-card ck-al ${a.sev}`}>
@@ -1492,10 +1510,10 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
               className="ck-btn sm"
               onClick={() => {
                 setTreated((p) => [...p, a.id]);
-                setToast("Alerta marcado como tratado");
+                setToast("Alerta marcado como visto");
               }}
             >
-              <Check size={14} /> Tratado
+              <Check size={14} /> Marcar visto
             </button>
             <button
               className="ck-btn sm ghost"
@@ -1507,11 +1525,23 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
               Ver veículo
             </button>
           </div>
+          <button
+            className="ck-btn sm ghost"
+            style={{ width: "100%", marginTop: 8 }}
+            disabled={avisados.includes(a.id)}
+            onClick={() => {
+              setAvisados((p) => [...p, a.id]);
+              setToast(`Aviso por e-mail a ${byId(a.v).driver} (exemplo)`);
+            }}
+          >
+            <Mail size={14} />{" "}
+            {avisados.includes(a.id) ? "Motorista avisado" : "Avisar motorista por e-mail"}
+          </button>
         </article>
       ))}
       {treated.length > 0 && (
         <div className="ck-sec">
-          <span>TRATADOS HOJE</span>
+          <span>VISTOS HOJE</span>
         </div>
       )}
       {alerts
@@ -1519,7 +1549,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
         .map((a) => (
           <article key={a.id} className="ck-card ck-al done">
             <div className="ck-al-top">
-              <span className="ck-sev">TRATADO</span>
+              <span className="ck-sev">VISTO</span>
               <span>
                 {a.v} · {a.w}
               </span>
@@ -1539,6 +1569,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
           </i>
           SS<em>Telemática</em>
         </Link>
+        {ClientBtn}
         <nav>
           {nav.map((n) => (
             <Link
@@ -1571,7 +1602,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
             </span>
             <div>
               <strong>{userName}</strong>
-              <small>Gestor de frota</small>
+              <small>{user?.ss ? "Equipe SS" : `Gestor · ${client.name}`}</small>
             </div>
           </div>
         </div>
@@ -1579,12 +1610,18 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
 
       <div className="ck-main">
         <header className="ck-head">
-          <Link to="/" className="ck-brand ck-mobile">
-            <i>
-              <span>SS</span>
-            </i>
-            SS<em>Telemática</em>
-          </Link>
+          {ClientBtn ? (
+            <div className="ck-mobile" style={{ minWidth: 0 }}>
+              {ClientBtn}
+            </div>
+          ) : (
+            <Link to="/" className="ck-brand ck-mobile">
+              <i>
+                <span>SS</span>
+              </i>
+              SS<em>Telemática</em>
+            </Link>
+          )}
           <div className="ck-title">
             <h1>{scr.title}</h1>
             <small>{scr.sub}</small>

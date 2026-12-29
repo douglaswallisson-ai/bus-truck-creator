@@ -179,15 +179,8 @@ export const DICAS = [
   },
 ];
 
-export const RANKING = [
-  { nome: "Carlos Oliveira", score: 96 },
-  { nome: "Marcos Paulo", score: 91 },
-  { nome: "Antônio Reis", score: 88 },
-  { nome: "João Silva", score: 82, eu: true },
-  { nome: "Pedro Santana", score: 79 },
-  { nome: "Rafael Costa", score: 75 },
-  { nome: "José Martins", score: 71 },
-  { nome: "Lucas Prado", score: 66 },
-];
+/* O motorista vê a própria posição, o benchmark e as 3 maiores notas, sempre sem nomes.
+ * O backend deve mandar só isto: nome de colega não pode nem chegar ao celular. */
+export const RANKING = { posicao: 4, total: 8, benchmark: 79, top3: [96, 91, 88] };
 
 export const EVOLUCAO = [76, 79, 74, 81, 78, 82];

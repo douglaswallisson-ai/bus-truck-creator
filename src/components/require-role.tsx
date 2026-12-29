@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { getUser, type Role } from "@/lib/auth";
+import { casaDe, getUser, type Role } from "@/lib/auth";
 
 /** Protege uma rota: sem login vai para /login; com perfil errado vai para a casa dele. */
 export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
@@ -12,7 +12,9 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
     if (!u) {
       navigate({ to: "/login" });
     } else if (u.role !== role) {
-      navigate({ to: u.role === "motorista" ? "/motorista" : "/" });
+      navigate({ to: casaDe(u) });
+    } else if (u.ss && !u.client) {
+      navigate({ to: "/clientes" });
     } else {
       setOk(true);
     }
