@@ -1,7 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { casaDe, getUser, identificar, login, type Perfil, type User } from "@/lib/auth";
+import { casaDe, getUser, login, type User } from "@/lib/auth";
+import { entrar, esqueciSenha } from "@/lib/api/sessao";
 import logo from "@/assets/ss-logo-oficial.png";
 import estrada from "@/assets/app/estrada.webp";
 
@@ -15,49 +17,67 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
-/* Pessoas de exemplo: uma para cada perfil que o app reconhece. */
-const PESSOA: Record<Perfil, User> = {
-  ss: { role: "gestor", name: "Douglas Morais", ss: true },
-  gestor: { role: "gestor", name: "Ana Ribeiro", client: "piloto" },
-  motorista: { role: "motorista", name: "João Silva", client: "piloto", driverId: "SS-1038" },
-};
-const TESTE = ["douglas.morais", "ana.ribeiro", "000.000.000-00"];
-
-/** Só números: aplica a máscara de CPF enquanto a pessoa digita. */
-const mascara = (v: string) => {
-  if (!/^[\d.\-\s]+$/.test(v)) return v;
-  const d = v.replace(/\D/g, "").slice(0, 11);
-  return d
-    .replace(/^(\d{3})(\d)/, "$1.$2")
-    .replace(/^(\d{3}\.\d{3})(\d)/, "$1.$2")
-    .replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/, "$1-$2");
-};
+/* Demonstração: entra sem senha e só vê dados de exemplo. */
+const DEMO: [string, User][] = [
+  ["Equipe SS", { role: "gestor", name: "Douglas Morais", ss: true }],
+  ["Gestor", { role: "gestor", name: "Ana Ribeiro", client: "piloto" }],
+  ["Motorista", { role: "motorista", name: "João Silva", client: "piloto", driverId: "SS-1038" }],
+];
+const texto = (e: unknown) => (e instanceof Error ? e.message : "Não foi possível entrar.");
 
 function LoginPage() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [quem, setQuem] = useState("");
   const [senha, setSenha] = useState("");
   const [ver, setVer] = useState(false);
   const [erro, setErro] = useState("");
-  const [esqueci, setEsqueci] = useState(false);
+  const [nota, setNota] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset["ckMode"] = "light";
     const u = getUser();
     if (u) navigate({ to: casaDe(u) });
+    const aviso = sessionStorage.getItem("ss-aviso");
+    if (aviso) {
+      setNota(aviso);
+      sessionStorage.removeItem("ss-aviso");
+    }
   }, [navigate]);
 
-  const entrar = (e: FormEvent) => {
+  const enviar = async (e: FormEvent) => {
     e.preventDefault();
-    const perfil = identificar(quem);
-    if (perfil === "motorista" && quem.replace(/\D/g, "").length !== 11) {
-      setErro("Confira o CPF: ele precisa ter 11 números.");
+    // só tira a pontuação de um CPF inteiro; qualquer outro usuário vai como foi escrito
+    const cpf = /^(\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})$/.test(quem.trim())
+      ? quem.replace(/\D/g, "")
+      : "";
+    setBusy(true);
+    setErro("");
+    setNota("");
+    try {
+      const u = await entrar(cpf || quem.trim(), senha);
+      qc.clear();
+      void navigate({ to: casaDe(u) });
+    } catch (err) {
+      setErro(
+        cpf ? `${texto(err)} O acesso do motorista pelo CPF ainda não foi liberado.` : texto(err),
+      );
+      setBusy(false);
+    }
+  };
+  const recuperar = async () => {
+    setErro("");
+    if (!/^[^@\s]+@[^@\s]+$/.test(quem.trim())) {
+      setNota("Escreva seu e-mail no primeiro campo e toque de novo.");
       return;
     }
-    setBusy(true);
-    login(PESSOA[perfil]);
-    setTimeout(() => navigate({ to: casaDe(PESSOA[perfil]) }), 350);
+    try {
+      await esqueciSenha(quem.trim());
+      setNota("Se o e-mail estiver cadastrado, você recebe um link para criar outra senha.");
+    } catch (err) {
+      setErro(texto(err));
+    }
   };
 
   return (
@@ -66,7 +86,7 @@ function LoginPage() {
         <img src={estrada} alt="Caminhão e ônibus da SS Telemática na estrada" />
       </div>
       <main className="en-folha">
-        <form className="en-form" onSubmit={entrar}>
+        <form className="en-form" onSubmit={(e) => void enviar(e)}>
           <img className="en-logo" src={logo} alt="SS Telemática" width={366} height={113} />
           <h1>Entre na sua conta</h1>
           <label className="en-campo">
@@ -75,7 +95,7 @@ function LoginPage() {
               <input
                 value={quem}
                 onChange={(e) => {
-                  setQuem(mascara(e.target.value));
+                  setQuem(e.target.value);
                   setErro("");
                 }}
                 autoComplete="username"
@@ -113,30 +133,28 @@ function LoginPage() {
             {busy ? "Entrando…" : "Entrar"}
             {!busy && <ArrowRight size={19} />}
           </button>
-          <button type="button" className="en-link" onClick={() => setEsqueci((v) => !v)}>
+          <button type="button" className="en-link" onClick={() => void recuperar()}>
             Esqueci minha senha
           </button>
-          {esqueci && (
+          {nota && (
             <p className="en-nota" role="status">
-              Nesta demonstração qualquer senha funciona. Na versão final, você recebe um link para
-              criar outra.
+              {nota}
             </p>
           )}
         </form>
         <details className="en-teste">
-          <summary>Acessos de demonstração</summary>
+          <summary>Ver demonstração, com dados de exemplo</summary>
           <div>
-            {TESTE.map((t) => (
+            {DEMO.map(([nome, u]) => (
               <button
-                key={t}
+                key={nome}
                 type="button"
                 onClick={() => {
-                  setQuem(t);
-                  setSenha("demonstracao");
-                  setErro("");
+                  login(u);
+                  void navigate({ to: casaDe(u) });
                 }}
               >
-                {t}
+                {nome}
               </button>
             ))}
           </div>

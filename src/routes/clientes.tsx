@@ -1,8 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ArrowRight, ChevronRight, LogOut, Search } from "lucide-react";
 import { casaDe, getUser, loadJSON, logout, saveJSON, setClient, type User } from "@/lib/auth";
-import { CLIENTS, clientById, total, type Client } from "@/lib/clients";
+import { listarClientes, sair } from "@/lib/api/sessao";
+import { CLIENTS, clientById, monogram, total, type Client } from "@/lib/clients";
 import { resetShared } from "@/components/telemetry";
 import logo from "@/assets/ss-logo-oficial.png";
 import carga from "@/assets/app/carga.webp";
@@ -39,6 +41,101 @@ function Resumo({ c }: { c: Client }) {
 }
 
 function ClientesPage() {
+  const [api, setApi] = useState<boolean | null>(null);
+  useEffect(() => setApi(getUser()?.api === true), []);
+  return api === null ? null : api ? <ClientesReais /> : <ClientesDemo />;
+}
+
+/* Lista de clientes liberados para o usuário no core (GET /groups/). */
+function ClientesReais() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [user] = useState(getUser);
+  const [q, setQ] = useState("");
+  const lista = useQuery({
+    queryKey: ["clientes"],
+    queryFn: ({ signal }) => listarClientes(signal),
+    staleTime: 5 * 60_000,
+  });
+  useEffect(() => {
+    document.documentElement.dataset["ckMode"] = "light";
+  }, []);
+  if (!user) return null;
+  const busca = semAcento(q.trim());
+  const achados = (lista.data ?? [])
+    .filter((g) => semAcento(`${g.name} ${g.corporate_name ?? ""}`).includes(busca))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  return (
+    <div className="cockpit cl" data-mode="light">
+      <div className="cl-in">
+        <header className="cl-top">
+          <img src={logo} alt="SS Telemática" width={366} height={113} />
+          <button
+            className="cl-out"
+            onClick={() => {
+              sair();
+              qc.clear();
+              void navigate({ to: "/login" });
+            }}
+          >
+            <LogOut size={17} /> Sair
+          </button>
+        </header>
+        <main>
+          <h1>Olá, {user.name.split(" ")[0]}. Escolha o cliente</h1>
+          <label className="cl-busca">
+            <Search size={20} />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar cliente"
+              aria-label="Buscar cliente"
+            />
+          </label>
+          <div className="cl-cols uma">
+            <section className="cl-lista">
+              {achados.map((g) => (
+                <button
+                  key={g.id}
+                  className="cl-linha"
+                  onClick={() => {
+                    setClient(String(g.id), g.name);
+                    void navigate({ to: "/" });
+                  }}
+                >
+                  {g.logo_url ? (
+                    <img className="cl-logo" src={g.logo_url} alt="" loading="lazy" />
+                  ) : (
+                    <span className="cl-mono">{monogram(g.name)}</span>
+                  )}
+                  <span>
+                    <strong>{g.name}</strong>
+                    {g.corporate_name && <small>{g.corporate_name}</small>}
+                  </span>
+                  <ChevronRight size={20} />
+                </button>
+              ))}
+              {lista.isPending && <p className="ck-empty">Carregando clientes…</p>}
+              {lista.isError && (
+                <p className="ck-empty" role="alert">
+                  {lista.error.message}{" "}
+                  <button className="ck-chip" onClick={() => void lista.refetch()}>
+                    Tentar de novo
+                  </button>
+                </p>
+              )}
+              {lista.data && achados.length === 0 && (
+                <p className="ck-empty">Nenhum cliente encontrado. Tente outro nome.</p>
+              )}
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function ClientesDemo() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [last, setLast] = useState<Client | undefined>();

@@ -1,5 +1,7 @@
-/* Autenticação demonstrativa (somente front-end, sem backend).
- * O perfil fica salvo no localStorage em "ss-user". */
+/* Quem está usando o app, em "ss-user".
+ * - Usuário real (`api: true`): entrou pelo ss-fleet-core; os tokens ficam em lib/api/http.ts.
+ * - Demonstração: só dados de exemplo, sem backend. Os dois nunca se misturam. */
+import { getRefresh } from "@/lib/api/http";
 
 export type Role = "gestor" | "motorista";
 export type User = {
@@ -7,21 +9,29 @@ export type User = {
   name: string;
   /** Matrícula/identificação do motorista (quando role === "motorista") */
   driverId?: string;
-  /** Equipe da SS: escolhe o cliente antes de ver a operação */
+  /** Entrou pela plataforma: as telas mostram dados reais */
+  api?: boolean;
+  /** Tem mais de um cliente (equipe SS): escolhe antes de ver a operação */
   ss?: boolean;
-  /** Cliente ativo (id em lib/clients.ts) */
+  /** Cliente ativo: id do grupo no core ou, na demonstração, id em lib/clients.ts */
   client?: string;
+  clientName?: string;
 };
 
+/* O usuário real fica no sessionStorage, junto do token: vale só nesta aba. Assim a demonstração ou
+ * outro cliente abertos em outra aba nunca trocam o que esta mostra. */
 const KEY = "ss-user";
+const ler = (onde: Storage): User | null => {
+  const u = JSON.parse(onde.getItem(KEY) ?? "null") as User | null;
+  return u && (u.role === "gestor" || u.role === "motorista") ? u : null;
+};
 
 export function getUser(): User | null {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const u = JSON.parse(raw) as User;
-    if (u && (u.role === "gestor" || u.role === "motorista")) return u;
-    return null;
+    const real = getRefresh() ? ler(sessionStorage) : null;
+    if (real?.api) return real;
+    const demo = ler(localStorage);
+    return demo?.api ? null : demo;
   } catch {
     return null;
   }
@@ -29,22 +39,10 @@ export function getUser(): User | null {
 
 export function login(u: User) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(u));
+    (u.api ? sessionStorage : localStorage).setItem(KEY, JSON.stringify(u));
   } catch {
     /* sem acesso ao armazenamento */
   }
-}
-
-export type Perfil = "ss" | "gestor" | "motorista";
-
-/** Descobre quem está entrando, sem perguntar.
- * DEMONSTRAÇÃO: aqui a regra olha só o texto digitado. Na versão real quem responde o perfil é o
- * backend, depois de conferir a senha; o app nunca decide sozinho o que a pessoa pode ver. */
-export function identificar(texto: string): Perfil {
-  const t = texto.trim().toLowerCase();
-  if (/^[\d.\-\s]+$/.test(t)) return "motorista";
-  if (t === "douglas.morais" || t.endsWith("@sstelematica.com.br")) return "ss";
-  return "gestor";
 }
 
 /** Casa de cada perfil. */
@@ -54,13 +52,15 @@ export function casaDe(u: User) {
 }
 
 /** Troca o cliente ativo do usuário logado. */
-export function setClient(id: string) {
+export function setClient(id: string, clientName?: string) {
   const u = getUser();
-  if (u) login({ ...u, client: id });
+  if (u) login({ ...u, client: id, ...(clientName ? { clientName } : {}) });
 }
 
+/** Sai de tudo: quem deixa a sessão real nunca cai na demonstração. */
 export function logout() {
   try {
+    sessionStorage.removeItem(KEY);
     localStorage.removeItem(KEY);
   } catch {
     /* sem acesso ao armazenamento */

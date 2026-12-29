@@ -687,3 +687,15 @@ body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size
   .ck-map .leaflet-bottom{bottom:22px}
 }
 @media (min-width:960px){.ck-map{height:100%}}
+
+/* ---------- gestor com dados reais ---------- */
+.gr-faixas{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--ck-mut)}
+.gr-faixas b{color:var(--ck-fg)}
+.gr-chat{display:flex;flex-direction:column;gap:10px;flex:1}
+.gr-sug{display:flex;flex-wrap:wrap;gap:8px}
+.gr-form{position:sticky;bottom:0;background:var(--ck-card)}
+.lm-aviso{align-self:flex-start;margin-top:8px;padding:8px 12px;border-radius:12px;background:var(--ck-card);box-shadow:var(--ck-shadow);font-size:13px}
+.cl-linha .cl-logo{width:56px;height:56px;flex:none;object-fit:contain;background:#fff;border-radius:12px;padding:4px}
+.cl-linha .cl-mono{width:56px;height:56px;flex:none;border-radius:12px;font-size:18px}
+.en-demo{display:flex;flex-direction:column;gap:8px}
+.ck-sheet>.ck-btn{flex:none;width:100%;min-height:46px}

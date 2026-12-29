@@ -34,6 +34,8 @@ import {
 } from "lucide-react";
 import selma from "@/assets/selma-portrait.png";
 import { getUser, loadJSON, logout, todayKey } from "@/lib/auth";
+import { GestorReal } from "@/components/gestor-real";
+import { GestorShell, Panel, Portal, semi, toolGroups } from "@/components/gestor-shell";
 import { SelmaChat } from "@/components/selma-chat";
 import { FERRAMENTAS } from "@/components/tools-data";
 import { Beta, BETA_TOOLS } from "@/components/beta";
@@ -274,112 +276,6 @@ const baseAlerts: Alert[] = [
   },
 ];
 
-const nav = [
-  { name: "Visão geral", short: "Início", path: "/", icon: LayoutGrid },
-  { name: "Mapa ao vivo", short: "Mapa", path: "/mapa", icon: MapIcon },
-  { name: "Plano de ação", short: "Selma", path: "/plano", icon: null },
-  { name: "Minha frota", short: "Frota", path: "/frota", icon: Truck },
-  { name: "Condução", short: "Condução", path: "/conducao", icon: Gauge },
-] as const;
-
-/* Barra inferior do celular: Condução sai para dar lugar ao "Mais"
- * (ela continua no menu lateral e como quadradinho dentro do Mais). */
-const tabs = [
-  nav[0],
-  nav[1],
-  nav[2],
-  nav[3],
-  { name: "Mais", short: "Mais", path: "/mais", icon: Grip },
-] as const;
-
-/* Todos os módulos da plataforma SS (hub "Ferramentas") */
-const toolGroups = [
-  {
-    icon: Users,
-    name: "Pessoas",
-    items: ["Motoristas", "Jornada, escala e ponto", "Premiação", "Metas e pesos da premiação"],
-  },
-  {
-    icon: Truck,
-    name: "Frota",
-    items: [
-      "Veículos",
-      "Tracking",
-      "Desempenho",
-      "Benchmark com o mercado",
-      "Hardware",
-      "Combustível",
-      "Escala de viagem",
-      "Roteirização",
-      "Checklist",
-      "Multas",
-    ],
-  },
-  {
-    icon: Bus,
-    name: "Urbano",
-    items: [
-      "Painel sinótico",
-      "Gestão de viagens",
-      "Padrão por linha",
-      "Contagem de passageiros",
-      "Grupos de linhas",
-    ],
-  },
-  {
-    icon: CalendarClock,
-    name: "Fretamento",
-    items: [
-      "Viagens",
-      "Layout de assentos",
-      "Contagem de passageiros",
-      "Cadastro de passageiros",
-      "Centros de custo",
-      "Turnos",
-    ],
-  },
-  { icon: ShieldCheck, name: "Segurança", items: ["Eventos", "Videotelemetria"] },
-  {
-    icon: Wrench,
-    name: "Manutenção",
-    items: [
-      "Painel de manutenção",
-      "Sinais do motor",
-      "Pneus",
-      "Diagnóstico (DTC)",
-      "Regeneração (DPF)",
-    ],
-  },
-  { icon: Gauge, name: "Gerencial", items: ["Indicadores", "Visão operacional"] },
-  { icon: Sparkles, name: "IA Ops Advisor", items: ["Diagnóstico estratégico", "Plano de ação"] },
-  {
-    icon: FolderCog,
-    name: "Cadastros",
-    items: [
-      "Alarme",
-      "Combustível",
-      "Dispositivos",
-      "Equipamentos por veículo",
-      "Garagens",
-      "Grupos",
-      "Linhas",
-      "Pontos de parada",
-      "Pontos e cercas",
-      "Cercas com alerta",
-      "Unidades",
-      "Usuários",
-      "Veículos",
-    ],
-  },
-  {
-    icon: FileText,
-    name: "Relatórios",
-    items: ["Operacionais", "Telemetria", "Central de relatórios"],
-  },
-  { icon: Leaf, name: "Emissão de CO₂", items: ["Painel de emissões"] },
-  { icon: LifeBuoy, name: "Suporte", items: ["Selma", "Central de ajuda"] },
-];
-
 /* Estado compartilhado entre as rotas (cada rota monta o componente de novo) */
 const shared: Record<string, unknown> = {};
 /** Chamar ao trocar de cliente ou sair: filtro, seleção e alertas são do cliente anterior. */
@@ -467,15 +363,15 @@ const initials = (n: string) =>
     .map((w) => w[0])
     .join("");
 const platefmt = (p: string) => `${p.slice(0, 3)}-${p.slice(3)}`;
-function semi(cx: number, cy: number, r: number, f: number) {
-  const a = Math.PI * (1 - f);
-  return `M${cx - r} ${cy} A${r} ${r} 0 0 1 ${(cx + r * Math.cos(a)).toFixed(1)} ${(cy - r * Math.sin(a)).toFixed(1)}`;
+/* ------------------------------------------------------------------ */
+/** Usuário real vê os dados da plataforma; a demonstração vê os de exemplo. */
+export function Telemetry({ view = "Visão geral" }: { view?: string }) {
+  const u = typeof window !== "undefined" ? getUser() : null;
+  return u?.api ? <GestorReal view={view} user={u} /> : <Demonstracao view={view} />;
 }
 
-/* ------------------------------------------------------------------ */
-export function Telemetry({ view = "Visão geral" }: { view?: string }) {
+function Demonstracao({ view }: { view: string }) {
   const navigate = useNavigate();
-  const mode = "light"; // o app usa somente o tema claro
   const user = typeof window !== "undefined" ? getUser() : null;
   const client = clientById(user?.client) ?? CLIENTS[0]!;
   const { vehicles, alerts, COUNT, hotId } = useMemo(() => dataFor(client), [client]);
@@ -532,28 +428,6 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
     setVehicleId(null);
     navigate({ to: "/mapa" });
   };
-
-  const ClientBtn = user?.ss ? (
-    <button
-      className="ck-client"
-      onClick={() => navigate({ to: "/clientes" })}
-      aria-label={`Cliente ${client.name}. Trocar cliente`}
-    >
-      <span className="cl-mono">{monogram(client.name)}</span>
-      <span>
-        <strong>{client.name}</strong>
-        <small>Trocar cliente</small>
-      </span>
-      <ChevronsUpDown size={15} style={{ flex: "none", color: "var(--ck-mut)" }} />
-    </button>
-  ) : null;
-  const ThemeBtn = null;
-  const BellBtn = (
-    <button className="ck-hb" onClick={() => setAlertsOpen(true)} aria-label="Alertas">
-      <Bell size={19} />
-      {openAlerts.length > 0 && <span className="ck-dot" />}
-    </button>
-  );
 
   const vRow = (v: Vehicle) => {
     const isHot = v.id === hotId && hot;
@@ -1316,7 +1190,7 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
                   ["08:00", "Revisão de freios em andamento", true],
                 ];
       return (
-        <Panel title={v.id} sub={v.model} onClose={() => setVehicleId(null)} actions={ThemeBtn}>
+        <Panel title={v.id} sub={v.model} onClose={() => setVehicleId(null)}>
           <div className="ck-dhead">
             <div className="ck-plate">
               <span>BRASIL</span>
@@ -1485,7 +1359,6 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
       title="Alertas"
       sub={`${openAlerts.length} em aberto`}
       onClose={() => setAlertsOpen(false)}
-      actions={ThemeBtn}
     >
       <p className="ck-note">Ao marcar como visto, vale para todos os usuários deste cliente.</p>
       {openAlerts.length === 0 && (
@@ -1561,178 +1434,32 @@ export function Telemetry({ view = "Visão geral" }: { view?: string }) {
   );
 
   return (
-    <div className="cockpit" data-mode={mode}>
-      <aside className="ck-side" aria-label="Menu principal">
-        <Link to="/" className="ck-brand">
-          <i>
-            <span>SS</span>
-          </i>
-          SS<em>Telemática</em>
-        </Link>
-        {ClientBtn}
-        <nav>
-          {nav.map((n) => (
-            <Link
-              key={n.path}
-              to={n.path}
-              className={view === n.name ? "ck-navi active" : "ck-navi"}
-            >
-              {n.icon ? <n.icon size={19} /> : <img src={selma} alt="" />}
-              <span>{n.icon ? n.name : "Selma · plano de ação"}</span>
-              {!n.icon && pending > 0 && <em>{pending}</em>}
-            </Link>
-          ))}
-          <Link to="/mais" className={view === "Mais" ? "ck-navi active" : "ck-navi"}>
-            <Grip size={19} />
-            <span>Mais</span>
-          </Link>
-        </nav>
-        <div className="ck-side-foot">
-          <button className="ck-navi" onClick={sair}>
-            <LogOut size={19} />
-            <span>Sair</span>
-          </button>
-          <div className="ck-profile">
-            <span className="ck-av">
-              {userName
-                .split(" ")
-                .map((w) => w[0])
-                .join("")
-                .slice(0, 2)}
-            </span>
-            <div>
-              <strong>{userName}</strong>
-              <small>{user?.ss ? "Equipe SS" : `Gestor · ${client.name}`}</small>
-            </div>
+    <GestorShell
+      view={view}
+      title={scr.title}
+      sub={scr.sub}
+      viewKey={scr.key}
+      userName={userName}
+      userSub={user?.ss ? "Equipe SS" : `Gestor · ${client.name}`}
+      clientName={client.name}
+      trocarCliente={user?.ss === true}
+      temAlerta={openAlerts.length > 0}
+      pending={pending}
+      demo
+      onAlertas={() => setAlertsOpen(true)}
+      onSair={sair}
+    >
+      {scr.node}
+      <Portal>
+        {vehiclePanel}
+        {alertsPanel}
+        {chatOpen && <SelmaChat perfil="gestor" onClose={() => setChatOpen(false)} />}
+        {toast && (
+          <div className="ck-toast" role="status">
+            <Check size={16} /> {toast}
           </div>
-        </div>
-      </aside>
-
-      <div className="ck-main">
-        <header className="ck-head">
-          {ClientBtn ? (
-            <div className="ck-mobile" style={{ minWidth: 0 }}>
-              {ClientBtn}
-            </div>
-          ) : (
-            <Link to="/" className="ck-brand ck-mobile">
-              <i>
-                <span>SS</span>
-              </i>
-              SS<em>Telemática</em>
-            </Link>
-          )}
-          <div className="ck-title">
-            <h1>{scr.title}</h1>
-            <small>{scr.sub}</small>
-          </div>
-          <div className="ck-actions">
-            <span className="ck-live ck-desk">
-              <i />
-              Operação conectada
-            </span>
-            {ThemeBtn}
-            {BellBtn}
-            <button className="ck-hb ck-mobile" onClick={sair} aria-label="Sair">
-              <LogOut size={18} />
-            </button>
-          </div>
-        </header>
-        <main className={`ck-content ck-view-${scr.key}`}>
-          {scr.key !== "home" && scr.key !== "map" && (
-            <div className="ck-mtitle">
-              <h1>{scr.title}</h1>
-              <small>{scr.sub}</small>
-            </div>
-          )}
-          {scr.node}
-          {scr.key !== "map" && (
-            <footer className="ck-foot">
-              SS Telemática · Dados de exemplo, sem conexão com a operação real.
-            </footer>
-          )}
-        </main>
-      </div>
-
-      <nav className="ck-tabbar" aria-label="Navegação do aplicativo">
-        {tabs.map((n) => {
-          const active = view === n.name;
-          return n.icon ? (
-            <Link key={n.path} to={n.path} aria-current={active ? "page" : undefined}>
-              <n.icon size={22} />
-              {n.short}
-            </Link>
-          ) : (
-            <Link
-              key={n.path}
-              to={n.path}
-              className="ck-tab-selma"
-              aria-current={active ? "page" : undefined}
-              aria-label="Selma, plano de ação"
-            >
-              <img src={selma} alt="" />
-              {pending > 0 && <em>{pending}</em>}Selma
-            </Link>
-          );
-        })}
-      </nav>
-
-      {vehiclePanel}
-      {alertsPanel}
-      {chatOpen && <SelmaChat perfil="gestor" onClose={() => setChatOpen(false)} />}
-      {toast && (
-        <div className="ck-toast" role="status">
-          <Check size={16} /> {toast}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Panel({
-  title,
-  sub,
-  onClose,
-  actions,
-  children,
-}: {
-  title: string;
-  sub?: string;
-  onClose: () => void;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
-  return (
-    <div className="ck-panel-wrap" onClick={onClose}>
-      <section
-        className="ck-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="ck-panel-h">
-          <button className="ck-hb ck-back" onClick={onClose} aria-label="Voltar">
-            <ChevronLeft size={20} />
-          </button>
-          <div>
-            <h2>{title}</h2>
-            {sub && <small>{sub}</small>}
-          </div>
-          <div className="ck-actions">
-            {actions}
-            <button className="ck-hb ck-x" onClick={onClose} aria-label="Fechar">
-              <X size={19} />
-            </button>
-          </div>
-        </header>
-        <div className="ck-panel-b">{children}</div>
-      </section>
-    </div>
+        )}
+      </Portal>
+    </GestorShell>
   );
 }

@@ -1,0 +1,156 @@
+import { z } from "zod";
+
+/* Contratos do ss-fleet-core usados pelo app. São os mesmos do front web (ss-fleet-dash), só com os
+ * campos que o app mostra. Sem dado chega como null: a tela mostra "—", nunca zero.
+ * Horários vêm em Brasília, sem fuso ("2026-10-08T14:03:11"). */
+const num = z.number().nullish();
+const txt = z.string().nullish();
+
+export const tokenSchema = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+});
+export const meSchema = z.object({ id: z.number(), name: txt, login: txt });
+export const okSchema = z.unknown();
+
+export const groupsSchema = z.array(
+  z.object({ id: z.number(), name: z.string(), corporate_name: txt, logo_url: txt }),
+);
+export type Group = z.infer<typeof groupsSchema>[number];
+
+const vehicleRef = z.object({ id: num, plate: txt, description: txt });
+export type VehicleRef = z.infer<typeof vehicleRef>;
+
+export const positionsSchema = z.object({
+  items: z.array(
+    z.object({
+      unit_id: z.number(),
+      placa: txt,
+      descricao: txt,
+      latitude: z.number(),
+      longitude: z.number(),
+      speed: num,
+      ignition: z.boolean().nullish(),
+      address: txt,
+      local_time: txt,
+      categoria: txt,
+      sem_sinal: z.boolean(),
+    }),
+  ),
+  total: z.number(),
+});
+export type Position = z.infer<typeof positionsSchema>["items"][number];
+
+export const trackingDaySchema = z.object({
+  summary: z.object({ distance_km: num, max_speed_kmh: num, stops: num }),
+  events: z.array(
+    z.object({ id: z.number(), at: z.string(), type: z.string(), label: z.string(), address: txt }),
+  ),
+  path: z.array(z.tuple([z.number(), z.number()])),
+  current: z
+    .object({ at: z.string(), speed_kmh: num, state_label: z.string(), address: txt })
+    .nullable(),
+});
+
+export const fleetSummarySchema = z.object({
+  total: z.number(),
+  on_route: num,
+  stopped: num,
+  maintenance: num,
+  no_signal: num,
+  km_per_liter: z.object({ value: num, measured: num }).nullish(),
+});
+
+export const fleetListSchema = z.object({
+  items: z.array(
+    z.object({
+      vehicle: vehicleRef,
+      brand: txt,
+      model: txt,
+      situation: z.object({ code: z.string(), label: z.string(), tone: z.string() }),
+      km_per_liter: num,
+    }),
+  ),
+  total: z.number(),
+});
+export type FleetVehicle = z.infer<typeof fleetListSchema>["items"][number];
+
+const bands = z.object({
+  desirable_pct: num,
+  items: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      pct: num,
+      desirable: z.boolean(),
+      tone: z.string(),
+    }),
+  ),
+});
+export type Bands = z.infer<typeof bands>;
+
+export const vehiclePerformanceSchema = z.object({
+  vehicle: vehicleRef,
+  brand: txt,
+  model: txt,
+  year: num,
+  score: z.object({ value: num, rank: num, ranking_total: num }),
+  stats: z.object({ km: num, km_per_liter: num, avg_speed_kmh: num }),
+  bands,
+});
+
+export const fleetScoreSchema = z.object({
+  period_days: z.number(),
+  overall_score: num,
+  gauge_pct: num,
+  vehicles_with_score: z.number(),
+});
+export const fleetBandsSchema = z.object({ period_days: z.number(), bands });
+
+export const rankingSchema = z.object({
+  summary: z.object({
+    drivers_scored: z.number(),
+    total_km: z.number(),
+    average_score: num,
+    hours_without_driver_pct: num,
+  }),
+  items: z.array(
+    z.object({ driver_id: z.number(), name: txt, rank: num, score: num, green_pct: num }),
+  ),
+  total: z.number(),
+  next_cursor: txt,
+  has_more: z.boolean(),
+});
+
+export const eventsSummarySchema = z.object({
+  critical: num,
+  overspeed: num,
+  harsh_braking: num,
+  harsh_acceleration: num,
+});
+export const eventsSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      severity: z.object({ code: z.string(), label: z.string() }),
+      occurred_at: z.string(),
+      vehicle: vehicleRef,
+      driver: z.object({ id: num, name: z.string() }).nullable(),
+      address: txt,
+      speed_kmh: num,
+      seen: z.boolean(),
+      notified_at: txt,
+    }),
+  ),
+  total: z.number(),
+  driving_delay_note: txt,
+});
+export type SafetyEvent = z.infer<typeof eventsSchema>["items"][number];
+export const notifySchema = z.object({ message: z.string() });
+
+export const suggestionsSchema = z.object({ items: z.array(z.string()) });
+export const askSchema = z.object({
+  conversation: z.object({ id: z.string() }),
+  answer: z.object({ text: z.string(), gaps: z.array(z.string()).default([]) }),
+});

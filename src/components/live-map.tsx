@@ -7,12 +7,17 @@ import "leaflet/dist/leaflet.css";
  * O Leaflet só existe no navegador: por isso é carregado dentro do efeito, nunca no servidor. */
 export type MapPin = {
   id: string;
+  /** o que aparece no mapa; sem ele, o id */
+  name?: string;
   at: [number, number];
   trail?: [number, number][];
   color: string;
   text: string;
   label: string;
 };
+
+/* O rótulo entra como HTML no marcador: placa e descrição vêm do cadastro e precisam de escape. */
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function LiveMap({
   pins,
@@ -88,7 +93,7 @@ export function LiveMap({
   }, []);
 
   /* marcadores e trajeto do veículo escolhido */
-  const chave = JSON.stringify(pins.map((p) => [p.id, p.color, p.text]));
+  const chave = JSON.stringify(pins.map((p) => [p.id, p.color, p.text, p.at, p.trail?.length]));
   useEffect(() => {
     const L = lib.current;
     const g = layer.current;
@@ -107,7 +112,7 @@ export function LiveMap({
           className: "",
           iconSize: [44, 44],
           iconAnchor: [22, 22],
-          html: `<span class="lm-pin${on ? " on" : ""}" style="--c:${p.color}"><b>${p.text}</b>${on ? `<em>${p.id}</em>` : ""}</span>`,
+          html: `<span class="lm-pin${on ? " on" : ""}" style="--c:${p.color}"><b>${p.text}</b>${on ? `<em>${esc(p.name ?? p.id)}</em>` : ""}</span>`,
         }),
         title: p.label,
         alt: p.label,
