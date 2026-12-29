@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { casaDe, getUser, login, type User } from "@/lib/auth";
 import { entrar, esqueciSenha } from "@/lib/api/sessao";
+import { LOJA } from "@/lib/loja";
 import logo from "@/assets/ss-logo-oficial.png";
 import estrada from "@/assets/app/estrada.webp";
 
@@ -31,6 +32,7 @@ function LoginPage() {
   const [quem, setQuem] = useState("");
   const [senha, setSenha] = useState("");
   const [ver, setVer] = useState(false);
+  const [continuar, setContinuar] = useState(LOJA);
   const [erro, setErro] = useState("");
   const [nota, setNota] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,7 +58,7 @@ function LoginPage() {
     setErro("");
     setNota("");
     try {
-      const u = await entrar(cpf || quem.trim(), senha);
+      const u = await entrar(cpf || quem.trim(), senha, continuar);
       qc.clear();
       void navigate({ to: casaDe(u) });
     } catch (err) {
@@ -90,7 +92,7 @@ function LoginPage() {
           <img className="en-logo" src={logo} alt="SS Telemática" width={366} height={113} />
           <h1>Entre na sua conta</h1>
           <label className="en-campo">
-            <span>CPF, usuário ou e-mail</span>
+            <span>{LOJA ? "Usuário ou e-mail" : "CPF, usuário ou e-mail"}</span>
             <span className="en-in">
               <input
                 value={quem}
@@ -129,6 +131,14 @@ function LoginPage() {
               </button>
             </span>
           </label>
+          <label className="en-lembrar">
+            <input
+              type="checkbox"
+              checked={continuar}
+              onChange={(e) => setContinuar(e.target.checked)}
+            />
+            Continuar conectado neste aparelho
+          </label>
           <button type="submit" className="en-go" disabled={busy || !quem.trim() || !senha}>
             {busy ? "Entrando…" : "Entrar"}
             {!busy && <ArrowRight size={19} />}
@@ -142,23 +152,25 @@ function LoginPage() {
             </p>
           )}
         </form>
-        <details className="en-teste">
-          <summary>Ver demonstração, com dados de exemplo</summary>
-          <div>
-            {DEMO.map(([nome, u]) => (
-              <button
-                key={nome}
-                type="button"
-                onClick={() => {
-                  login(u);
-                  void navigate({ to: casaDe(u) });
-                }}
-              >
-                {nome}
-              </button>
-            ))}
-          </div>
-        </details>
+        {!LOJA && (
+          <details className="en-teste">
+            <summary>Ver demonstração, com dados de exemplo</summary>
+            <div>
+              {DEMO.map(([nome, u]) => (
+                <button
+                  key={nome}
+                  type="button"
+                  onClick={() => {
+                    login(u);
+                    void navigate({ to: casaDe(u) });
+                  }}
+                >
+                  {nome}
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
       </main>
     </div>
   );

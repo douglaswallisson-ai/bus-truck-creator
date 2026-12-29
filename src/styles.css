@@ -195,7 +195,7 @@ body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size
 /* ---------- shell ---------- */
 .ck-side{display:none}
 .ck-main{min-width:0}
-.ck-head{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 18px;background:var(--ck-bg)}
+.ck-head{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 18px;padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--ck-bg)}
 .ck-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
 .ck-brand i{width:28px;height:28px;border-radius:50%;background:conic-gradient(var(--ck-green),var(--ck-cyan),var(--ck-blue),var(--ck-green));display:grid;place-items:center;flex:none}
 .ck-brand i span{width:22px;height:22px;border-radius:50%;background:var(--ck-navy);display:grid;place-items:center;color:#fff;font:italic 800 10px/1 'Inter',sans-serif}
@@ -598,6 +598,8 @@ body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size
 .en-go{display:flex;align-items:center;justify-content:center;gap:9px;height:54px;margin-top:6px;border-radius:14px;background:var(--ck-blue)!important;color:#fff!important;font-weight:600!important;font-size:16px!important;transition:background .15s}
 .en-go:hover{background:var(--ck-navy)!important}
 .en-go:disabled{background:#d7dfea!important;color:#5b6a80!important;cursor:default}
+.en-lembrar{display:flex;align-items:center;gap:9px;min-height:44px;font-size:14px;cursor:pointer}
+.en-lembrar input{width:19px;height:19px;accent-color:var(--ck-blue)}
 .en-link{align-self:center;min-height:44px;margin-top:6px;padding:0 12px!important;font-size:14px!important;font-weight:600;color:var(--ck-blue)!important}
 .en-nota{font-size:13px;line-height:1.5;color:var(--ck-mut);text-align:center}
 .en-teste{width:100%;max-width:380px;margin:auto auto 0;padding-top:18px;font-size:13px;color:var(--ck-mut)}
@@ -607,7 +609,7 @@ body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size
 
 /* ---------- escolha de cliente (usuários SS) ---------- */
 .cockpit.cl{display:block;background:#fff}
-.cl-in{width:100%;max-width:1120px;margin:0 auto;padding:14px 20px 28px}
+.cl-in{width:100%;max-width:1120px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) 20px 28px}
 .cl-top{display:flex;justify-content:space-between;align-items:center}
 .cl-top img{width:144px;height:auto;margin-left:-5px}
 .cl-out{display:flex;align-items:center;gap:7px;min-height:44px;font-size:14px!important;font-weight:600;color:var(--ck-mut)!important}

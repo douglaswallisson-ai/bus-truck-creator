@@ -1,5 +1,5 @@
 import { login as guardar, logout as esquecer, type User } from "@/lib/auth";
-import { ApiError, api, getRefresh, setTokens } from "./http";
+import { ApiError, api, getRefresh, lembrar, setTokens } from "./http";
 import { groupsSchema, meSchema, okSchema, tokenSchema } from "./schemas";
 
 export const listarClientes = (signal?: AbortSignal) =>
@@ -7,7 +7,7 @@ export const listarClientes = (signal?: AbortSignal) =>
 
 /** Entra com o usuário da plataforma. Quem decide o que a pessoa vê é o core: um cliente abre direto,
  * mais de um (equipe SS, por exemplo) passa pela escolha. */
-export async function entrar(login: string, password: string): Promise<User> {
+export async function entrar(login: string, password: string, continuar = false): Promise<User> {
   try {
     setTokens(
       await api("auth/login", tokenSchema, {
@@ -35,6 +35,7 @@ export async function entrar(login: string, password: string): Promise<User> {
       ...(unico ? { client: String(unico.id), clientName: unico.name } : {}),
     };
     guardar(u);
+    if (continuar) lembrar(u);
     return u;
   } catch (e) {
     setTokens(null);

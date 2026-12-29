@@ -6,6 +6,7 @@ import { casaDe, getUser, loadJSON, logout, saveJSON, setClient, type User } fro
 import { listarClientes, sair } from "@/lib/api/sessao";
 import { CLIENTS, clientById, monogram, total, type Client } from "@/lib/clients";
 import { resetShared } from "@/components/telemetry";
+import { daPlataforma } from "@/lib/loja";
 import logo from "@/assets/ss-logo-oficial.png";
 import carga from "@/assets/app/carga.webp";
 import fretamento from "@/assets/app/fretamento.webp";
@@ -104,7 +105,7 @@ function ClientesReais() {
                   }}
                 >
                   {g.logo_url ? (
-                    <img className="cl-logo" src={g.logo_url} alt="" loading="lazy" />
+                    <img className="cl-logo" src={daPlataforma(g.logo_url)} alt="" loading="lazy" />
                   ) : (
                     <span className="cl-mono">{monogram(g.name)}</span>
                   )}

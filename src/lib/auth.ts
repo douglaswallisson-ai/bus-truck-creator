@@ -1,7 +1,8 @@
 /* Quem está usando o app, em "ss-user".
  * - Usuário real (`api: true`): entrou pelo ss-fleet-core; os tokens ficam em lib/api/http.ts.
  * - Demonstração: só dados de exemplo, sem backend. Os dois nunca se misturam. */
-import { getRefresh } from "@/lib/api/http";
+import { getRefresh, lembrar } from "@/lib/api/http";
+import { LOJA } from "@/lib/loja";
 
 export type Role = "gestor" | "motorista";
 export type User = {
@@ -19,7 +20,8 @@ export type User = {
 };
 
 /* O usuário real fica no sessionStorage, junto do token: vale só nesta aba. Assim a demonstração ou
- * outro cliente abertos em outra aba nunca trocam o que esta mostra. */
+ * outro cliente abertos em outra aba nunca trocam o que esta mostra. "Continuar conectado" só
+ * recomeça a sessão quando o app abre (lib/api/http.ts). */
 const KEY = "ss-user";
 const ler = (onde: Storage): User | null => {
   const u = JSON.parse(onde.getItem(KEY) ?? "null") as User | null;
@@ -30,6 +32,7 @@ export function getUser(): User | null {
   try {
     const real = getRefresh() ? ler(sessionStorage) : null;
     if (real?.api) return real;
+    if (LOJA) return null; // a versão da loja não tem demonstração
     const demo = ler(localStorage);
     return demo?.api ? null : demo;
   } catch {
@@ -40,6 +43,7 @@ export function getUser(): User | null {
 export function login(u: User) {
   try {
     (u.api ? sessionStorage : localStorage).setItem(KEY, JSON.stringify(u));
+    if (u.api) lembrar(u, true);
   } catch {
     /* sem acesso ao armazenamento */
   }

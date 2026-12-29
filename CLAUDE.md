@@ -11,7 +11,7 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
 
 ## Regras importantes
 - **O Lovable sincroniza com a `main`.** Não reescrever histórico (sem force push, rebase ou amend de commits já enviados). A `main` precisa sempre buildar.
-- O lockfile oficial é o `bun.lock`. Se usar npm, rode `npm install --package-lock=false` e **não** commite `package-lock.json`.
+- O lockfile oficial é o `bun.lock`. Se usar npm, rode `npm install --package-lock=false` e **não** commite `package-lock.json`. Dependência nova: atualize o `bun.lock` com `npx bun@1 install`.
 - O dev server regenera `src/routeTree.gen.ts` só com diferença de fim de linha (CRLF). Descarte com `git checkout -- src/routeTree.gen.ts`, a não ser que você tenha criado uma rota nova.
 - O app tem dois modos que **nunca se misturam**:
   - **Demonstração:** dados de exemplo fixos em `src/components/telemetry.tsx`, sempre identificados como exemplo na interface.
@@ -37,6 +37,7 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
   - `src/lib/api/ferramentas.ts`: ferramentas do "Mais", uma definição por ferramenta, desenhadas por `src/components/ferramentas-real.tsx`.
   - `src/components/relatorios-real.tsx`: tela única dos relatórios; filtros e colunas vêm da plataforma.
   - `src/components/gestor-real.tsx`: abas do gestor.
+- Versão das lojas: `src/lib/loja.ts` (`LOJA`, `API`) e `capacitor.config.ts`. Sem demonstração, sem Beta e sem o repasse: o celular fala direto com a plataforma. O que mudar no repasse (barra das listas em `src/lib/api/listas.ts`) vale para os dois.
 - Motorista (só demonstração): `src/components/driver/`, com os dados de exemplo em `data.ts`. Rotas em `src/routes/motorista.*`.
 - `src/styles.css`:
   - Linhas 1–146: base Tailwind/shadcn + tokens da marca. Não mexer sem necessidade.
@@ -77,6 +78,7 @@ npm install --package-lock=false
 npm run dev          # servidor local
 npm run build        # precisa passar antes de qualquer push
 npx tsc --noEmit     # tipagem
+VITE_API_URL=... npm run build:loja   # arquivos do app do celular, em dist/client
 npx prettier --write src/components/telemetry.tsx
 ```
 
@@ -84,4 +86,4 @@ npx prettier --write src/components/telemetry.tsx
 1. Ligar o app do motorista: as telas usam dados de exemplo até o backend ter login por CPF e consultas só com os dados do próprio motorista.
 2. Agrupar os pinos do mapa em frotas grandes.
 3. Telas de perfil e configurações (com a escolha de tema) e notificações push.
-4. Avaliar empacotamento como app (PWA ou Capacitor) ou porte para React Native.
+4. Lojas: ícone em alta, `appId` definitivo e teste em aparelho (Capacitor já configurado).

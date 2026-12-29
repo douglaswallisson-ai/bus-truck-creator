@@ -5,6 +5,7 @@ import type { z } from "zod";
 import * as c from "@/lib/api/consultas";
 import { dia, n1, nomeVeiculo, simples } from "@/lib/api/formato";
 import type { relatorioSchema, vehicleRef } from "@/lib/api/schemas";
+import { entregar } from "@/lib/loja";
 import { Estado, Mais } from "@/components/partes";
 
 /* Relatórios: a plataforma descreve os filtros e as colunas de cada um, e esta tela única os desenha. */
@@ -215,15 +216,10 @@ function Linhas({
     setBaixando(formato);
     setErro("");
     try {
-      const url = URL.createObjectURL(await c.arquivoRelatorio(g, d.slug, filtros, formato));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download =
-        [d.slug, ajuste?.start ?? filtros["start"], ajuste?.end ?? filtros["end"]]
-          .filter(Boolean)
-          .join("-") + `.${formato}`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const nome = [d.slug, ajuste?.start ?? filtros["start"], ajuste?.end ?? filtros["end"]]
+        .filter(Boolean)
+        .join("-");
+      await entregar(await c.arquivoRelatorio(g, d.slug, filtros, formato), `${nome}.${formato}`);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível baixar.");
     }

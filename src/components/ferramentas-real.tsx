@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/ferramentas";
 import { n1, simples, tom } from "@/lib/api/formato";
 import { Beta } from "@/components/beta";
+import { LOJA } from "@/lib/loja";
 import { toolGroups } from "@/components/gestor-shell";
 import { Estado, Mais, Num } from "@/components/partes";
 import { Relatorios } from "@/components/relatorios-real";
@@ -202,6 +203,7 @@ export function Ferramentas({
     nome.startsWith("Relatórios/");
   /** Fora do menu do usuário no core, a ferramenta não aparece aqui também (Beta aparece para todos). */
   const liberada = (nome: string) => {
+    if (LOJA && !ligada(nome)) return false; // a loja recusa função que não funciona
     const slug = FERRAMENTAS_API[nome]?.slug ?? SLUG[nome];
     return !slug || (menu.data?.includes(slug) ?? false);
   };

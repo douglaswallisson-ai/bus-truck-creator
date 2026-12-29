@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { LISTAS } from "@/lib/api/listas";
 
 /* Repassa as chamadas do app ao ss-fleet-core, sem mudar nada nele.
  * O core só aceita navegador de endereços cadastrados (CORS); de servidor para servidor isso não se
@@ -46,35 +47,6 @@ const POST = [
   /^safety-events\/[ad]\d+\/(seen|notify-driver)$/,
   /^assistant\/messages$/,
 ];
-/* No core, as listas terminam com barra; sem ela, ele responde com um redirecionamento. */
-const LISTAS = new Set([
-  "groups",
-  "positions",
-  "fleet-vehicles",
-  "driver-performance",
-  "safety-events",
-  "drivers",
-  "driver-journeys",
-  "driver-rewards",
-  "driver-score-config",
-  "users",
-  "subgroups",
-  "vehicles",
-  "fleet-benchmark",
-  "fleet-hardware",
-  "devices",
-  "tires",
-  "alarms",
-  "pois",
-  "fences",
-  "passengers",
-  "cost-centers",
-  "bus-lines",
-  "bus-line-groups",
-  "bus-line-shifts",
-  "bus-trips",
-  "video-alerts",
-]);
 /* Consultas que o core demora a montar: a Selma leva minutos; o plano soma o mês inteiro. */
 const PRAZO: Record<string, number> = { "assistant/messages": 300_000, "ai-fleet/painel": 120_000 };
 const MAX_CORPO = 16_384;

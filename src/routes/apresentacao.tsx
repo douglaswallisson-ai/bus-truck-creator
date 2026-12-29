@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { LOJA } from "@/lib/loja";
 import { CommercialDeck } from "@/components/presentation/commercial-deck";
 
 type PresentationSearch = { slide: number; print: boolean };
@@ -10,6 +11,9 @@ export const Route = createFileRoute("/apresentacao")({
       slide: Number.isFinite(requested) && requested >= 1 ? Math.floor(requested) : 1,
       print: search.print === true || search.print === "" || search.print === "true",
     };
+  },
+  beforeLoad: () => {
+    if (LOJA) throw redirect({ to: "/" });
   },
   head: () => ({
     meta: [

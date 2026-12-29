@@ -1,9 +1,13 @@
 import type { z } from "zod";
+import { API } from "@/lib/loja";
+import { LISTAS } from "./listas";
 import { tokenSchema } from "./schemas";
 
 /* Cliente HTTP do app: token, uma renovação de sessão no 401 e resposta conferida pelo contrato.
- * Mesmas regras do front web: o token curto fica só na memória e o de renovação no sessionStorage. */
+ * Mesmas regras do front web: o token curto fica só na memória e o de renovação no sessionStorage.
+ * Quem escolhe continuar conectado tem uma cópia no localStorage, que recomeça a sessão ao reabrir. */
 const REFRESH = "ss-refresh";
+const LEMBRAR = "ss-lembrar";
 let access: string | null = null;
 let renovando: Promise<boolean> | undefined;
 
@@ -18,16 +22,42 @@ export class ApiError extends Error {
 
 export const getRefresh = () => {
   try {
-    return sessionStorage.getItem(REFRESH);
+    const aqui = sessionStorage.getItem(REFRESH);
+    if (aqui) return aqui;
+    const l = JSON.parse(localStorage.getItem(LEMBRAR) ?? "null") as {
+      refresh?: string;
+      user?: unknown;
+    } | null;
+    if (!l?.refresh || !l.user) return null;
+    sessionStorage.setItem(REFRESH, l.refresh);
+    sessionStorage.setItem("ss-user", JSON.stringify(l.user));
+    return l.refresh;
   } catch {
     return null;
   }
 };
+/** Guarda a sessão neste aparelho; com `soSeJa`, só atualiza a que já estava guardada. */
+export function lembrar(user: unknown, soSeJa = false) {
+  try {
+    const refresh = sessionStorage.getItem(REFRESH);
+    if (!refresh) return;
+    if (soSeJa) {
+      const l = JSON.parse(localStorage.getItem(LEMBRAR) ?? "null") as { refresh?: string } | null;
+      if (l?.refresh !== refresh) return;
+    }
+    localStorage.setItem(LEMBRAR, JSON.stringify({ refresh, user }));
+  } catch {
+    /* sem armazenamento, a sessão vale até fechar */
+  }
+}
 export function setTokens(t: z.infer<typeof tokenSchema> | null) {
   access = t?.access_token ?? null;
   try {
     if (t) sessionStorage.setItem(REFRESH, t.refresh_token);
-    else sessionStorage.removeItem(REFRESH);
+    else {
+      sessionStorage.removeItem(REFRESH);
+      localStorage.removeItem(LEMBRAR);
+    }
   } catch {
     /* sem armazenamento, a sessão vale até recarregar */
   }
@@ -86,7 +116,9 @@ async function chamar(
 ): Promise<Response> {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") q.set(k, String(v));
-  const url = `/api/v1/${caminho}${q.size ? `?${q}` : ""}`;
+  // Na loja não há o repasse (routes/api/v1/$.ts): a chamada vai direto, com a barra que as listas pedem.
+  const barra = API && LISTAS.has(caminho) ? "/" : "";
+  const url = `${API}/api/v1/${caminho}${barra}${q.size ? `?${q}` : ""}`;
 
   const enviar = () => {
     const headers: Record<string, string> = { Accept: "application/json" };
