@@ -38,6 +38,8 @@ const GET = [
   /^operational-panel\/today$/,
   /^emissions\/co2$/,
   /^support\/faq$/,
+  /^reports\/catalog$/,
+  /^reports\/[a-z0-9-]+\/(definition|rows|export)$/,
 ];
 const POST = [
   /^auth\/(login|refresh|logout|forgot-password)$/,
@@ -111,7 +113,14 @@ async function repassar(request: Request, permitidos: RegExp[]): Promise<Respons
       headers,
       body,
       redirect: "manual",
-      signal: AbortSignal.timeout(PRAZO[caminho] ?? 60_000),
+      signal: AbortSignal.timeout(
+        PRAZO[caminho] ??
+          (/^reports\/.*\/export$/.test(caminho)
+            ? 300_000
+            : caminho.startsWith("reports/")
+              ? 120_000
+              : 60_000),
+      ),
     });
   } catch {
     return erro(504, "A plataforma não respondeu. Tente de novo.");

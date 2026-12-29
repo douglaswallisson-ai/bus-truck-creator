@@ -18,7 +18,7 @@ export const groupsSchema = z.array(
 );
 export type Group = z.infer<typeof groupsSchema>[number];
 
-const vehicleRef = z.object({ id: num, plate: txt, description: txt });
+export const vehicleRef = z.object({ id: num, plate: txt, description: txt });
 export type VehicleRef = z.infer<typeof vehicleRef>;
 
 export const positionsSchema = z.object({
@@ -182,4 +182,77 @@ export const planoSchema = z.object({
   insight: z
     .object({ texto: z.string(), blocos: z.object({ narrativa: z.string() }).nullish() })
     .nullish(),
+});
+
+export const catalogoSchema = z.object({
+  groups: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      items: z.array(
+        z.object({ slug: z.string(), name: z.string(), description: z.string(), kind: z.string() }),
+      ),
+    }),
+  ),
+});
+/** A plataforma descreve cada relatório: os filtros que aceita e as colunas que devolve. */
+export const relatorioSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  group_label: z.string(),
+  filters: z.array(
+    z.object({
+      key: z.string(),
+      type: z.string(),
+      label: z.string(),
+      required: z.boolean(),
+      max_days: z.number().nullish(),
+      default_days: z.number().nullish(),
+      fleet_max_days: z.number().nullish(),
+      options: z.array(z.object({ value: z.string(), label: z.string() })).nullish(),
+      min: z.number().nullish(),
+      max: z.number().nullish(),
+      default: z.number().nullish(),
+      unit: z.string().nullish(),
+    }),
+  ),
+  columns: z.array(
+    z.object({
+      key: z.string(),
+      header: z.string(),
+      type: z.string(),
+      unit: z.string().nullish(),
+      digits: z.number().nullish(),
+    }),
+  ),
+  export_formats: z.array(z.string()),
+  note: z.string().nullish(),
+});
+export const linhasRelatorioSchema = z.object({
+  items: z.array(z.record(z.unknown())),
+  next_cursor: z.string().nullish(),
+  total: z.number().nullish(),
+  empty_reason: z.string().nullish(),
+  periodo_ajustado: z.object({ start: z.string(), end: z.string() }).nullish(),
+  // Cada relatório tem o seu resumo; o app só usa estes campos.
+  summary: z
+    .object({
+      ate: z.string().nullish(),
+      km_sem_motorista: z.number().nullish(),
+      pct_sem_motorista: z.number().nullish(),
+    })
+    .nullish()
+    .catch(null),
+});
+export const escolhasSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.number(),
+      name: z.string().nullish(),
+      label: z.string().nullish(),
+      label2: z.string().nullish(),
+      matricula: z.string().nullish(),
+    }),
+  ),
 });

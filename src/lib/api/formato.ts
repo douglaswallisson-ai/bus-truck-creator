@@ -12,6 +12,12 @@ export function dia(delta = 0) {
 }
 export const n1 = (v: number | null | undefined, casas = 1) =>
   v == null ? "—" : v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
+/** Para procurar sem ligar para acento e maiúscula. */
+export const simples = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 export const nomeVeiculo = (v: VehicleRef) =>
   [v.plate, v.description].filter(Boolean).join(" · ") || (v.id ? `Veículo ${v.id}` : "Veículo");
 /** Hora do core (Brasília, sem fuso): "14:03", com o dia se não for de hoje. */

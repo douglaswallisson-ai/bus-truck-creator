@@ -79,11 +79,11 @@ type Opcoes = {
   signal?: AbortSignal;
 };
 
-export async function api<S extends z.ZodTypeAny>(
+/** Faz a chamada, renova a sessão se preciso e transforma recusa em `ApiError`. */
+async function chamar(
   caminho: string,
-  schema: S,
   { query = {}, body, post, auth = true, signal }: Opcoes = {},
-): Promise<z.output<S>> {
+): Promise<Response> {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") q.set(k, String(v));
   const url = `/api/v1/${caminho}${q.size ? `?${q}` : ""}`;
@@ -119,8 +119,8 @@ export async function api<S extends z.ZodTypeAny>(
     await tentarRenovar();
     r = await enviar();
   }
-  const corpo: unknown = await r.json().catch(() => undefined);
   if (!r.ok) {
+    const corpo: unknown = await r.json().catch(() => undefined);
     const padrao =
       r.status === 403 && auth
         ? "Seu usuário não tem permissão para ver isto. Peça a liberação ao administrador."
@@ -129,6 +129,20 @@ export async function api<S extends z.ZodTypeAny>(
           : undefined;
     throw new ApiError(r.status, padrao ?? mensagem(corpo) ?? "Não foi possível carregar.");
   }
+  return r;
+}
+
+/** Um arquivo da plataforma (relatório em PDF, Excel ou CSV). */
+export const apiArquivo = async (caminho: string, opcoes: Opcoes) =>
+  (await chamar(caminho, opcoes)).blob();
+
+export async function api<S extends z.ZodTypeAny>(
+  caminho: string,
+  schema: S,
+  opcoes: Opcoes = {},
+): Promise<z.output<S>> {
+  const r = await chamar(caminho, opcoes);
+  const corpo: unknown = await r.json().catch(() => undefined);
   const lido = schema.safeParse(corpo);
   if (!lido.success) {
     console.error(

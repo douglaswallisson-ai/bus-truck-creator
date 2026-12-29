@@ -702,4 +702,13 @@ body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size
 .gr-lin .ck-vt small{white-space:normal;overflow-wrap:anywhere}
 .gr-lin .ck-vs b{font-size:19px}
 .gr-lin .ck-tag{display:inline-block;margin-top:5px;padding:3px 7px}
+.gr-filtros{display:grid;gap:14px}
+.gr-campo{display:grid;gap:6px;min-width:0;border:0;padding:0;margin:0;font-size:12.5px;color:var(--ck-mut)}
+.gr-campo legend{padding:0 0 6px}
+.gr-campo input,.gr-campo select{width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid var(--ck-line);border-radius:12px;background:var(--ck-card);color:var(--ck-fg);font-size:16px}
+.gr-datas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gr-rel{padding:12px 14px}
+.gr-rel dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:8px}
+.gr-rel dt{font-size:11.5px;color:var(--ck-mut)}
+.gr-rel dd{font-size:14px;overflow-wrap:anywhere}
 .gr-plano p{font-size:13.5px;line-height:1.5;margin-top:6px}

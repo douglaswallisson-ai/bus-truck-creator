@@ -102,7 +102,7 @@ const REGRAS: Record<Perfil, Regra[]> = {
     {
       chaves: ["ponto", "bater", "registrar", "entrada", "saída", "saida"],
       resposta:
-        "Pode sim! É só tocar em Ponto na barra de baixo e usar o reconhecimento facial. Lembre de centralizar o rosto no círculo. O próximo registro seu é a Entrada.",
+        "Pode sim! É só tocar em Ponto na tela Início e usar o reconhecimento facial. Lembre de centralizar o rosto no círculo. O próximo registro seu é a Entrada.",
     },
     {
       chaves: ["checklist", "foto", "vistoria", "caminhão", "caminhao"],
@@ -112,7 +112,7 @@ const REGRAS: Record<Perfil, Regra[]> = {
     {
       chaves: ["ranking", "posição", "posicao", "colegas"],
       resposta:
-        "Você está em 4º de 8 motoristas, subiu 1 posição em relação à semana passada! O 3º lugar tem 88 pontos, 6 a mais que você. 🏁",
+        "Você está em 4º de 32 motoristas nos últimos 30 dias. A 3ª maior nota é 88, 6 pontos a mais que a sua. 🏁",
     },
     {
       chaves: ["qr", "código", "codigo", "identificar", "veículo", "veiculo"],

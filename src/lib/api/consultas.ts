@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { api } from "./http";
-import { dia } from "./formato";
+import { api, apiArquivo } from "./http";
+import { dia, nomeVeiculo } from "./formato";
 import type { Ferramenta } from "./ferramentas";
 import * as s from "./schemas";
 
@@ -178,4 +178,60 @@ export const planoAcao = (g: string) =>
       });
     },
     staleTime: 10 * MIN,
+  });
+
+/** Relatórios que o usuário tem liberados neste cliente. */
+export const catalogo = (g: string) =>
+  queryOptions({
+    queryKey: ["relatorios", g],
+    queryFn: ({ signal }) =>
+      api("reports/catalog", s.catalogoSchema, { query: { group_id: g }, signal }),
+    staleTime: 5 * MIN,
+  });
+export const relatorio = (g: string, slug: string) =>
+  queryOptions({
+    queryKey: ["relatorio", g, slug],
+    queryFn: ({ signal }) =>
+      api(`reports/${slug}/definition`, s.relatorioSchema, { query: { group_id: g }, signal }),
+    staleTime: 5 * MIN,
+  });
+/** `vez` muda a cada "Gerar relatório", para buscar de novo mesmo com os mesmos filtros. */
+export const linhasRelatorio = (
+  g: string,
+  slug: string,
+  filtros: Record<string, string>,
+  vez: number,
+) =>
+  infiniteQueryOptions({
+    queryKey: ["relatorio-linhas", g, slug, filtros, vez],
+    queryFn: ({ signal, pageParam }) =>
+      api(`reports/${slug}/rows`, s.linhasRelatorioSchema, {
+        query: { ...filtros, group_id: g, limit: 25, cursor: pageParam },
+        signal,
+      }),
+    initialPageParam: "",
+    getNextPageParam: (u) => u.next_cursor ?? undefined,
+    staleTime: MIN,
+  });
+export const arquivoRelatorio = (
+  g: string,
+  slug: string,
+  filtros: Record<string, string>,
+  format: string,
+) => apiArquivo(`reports/${slug}/export`, { query: { ...filtros, group_id: g, format } });
+/** Veículos ou motoristas do cliente, para escolher num filtro. */
+export const escolhas = (g: string, tipo: "vehicles" | "drivers") =>
+  queryOptions({
+    queryKey: ["escolhas", g, tipo],
+    queryFn: async ({ signal }) => {
+      const r = await api(tipo, s.escolhasSchema, { query: { group_id: g, limit: 5000 }, signal });
+      return r.data.map((x) => ({
+        id: x.id,
+        nome:
+          tipo === "drivers"
+            ? [x.name?.trim() || `Motorista ${x.id}`, x.matricula].filter(Boolean).join(" · ")
+            : nomeVeiculo({ id: x.id, plate: x.label, description: x.label2 }),
+      }));
+    },
+    staleTime: 5 * MIN,
   });

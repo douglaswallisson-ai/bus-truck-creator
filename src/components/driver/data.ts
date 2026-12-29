@@ -150,37 +150,129 @@ export const VIAGEM = {
   faixas: { verde: 64, amarela: 24, vermelha: 12 },
   eventos: [
     { t: "06:41", tipo: "Freada brusca", onde: "Rod. Anhanguera, km 74", sev: "warn" as const },
-    { t: "07:12", tipo: "Excesso de velocidade (84 km/h)", onde: "Rod. Bandeirantes, km 58", sev: "crit" as const },
-    { t: "07:48", tipo: "Marcha lenta prolongada (9 min)", onde: "Terminal Barra Funda", sev: "info" as const },
+    {
+      t: "07:12",
+      tipo: "Excesso de velocidade (84 km/h)",
+      onde: "Rod. Bandeirantes, km 58",
+      sev: "crit" as const,
+    },
+    {
+      t: "07:48",
+      tipo: "Marcha lenta prolongada (9 min)",
+      onde: "Terminal Barra Funda",
+      sev: "info" as const,
+    },
   ],
 };
 
-export const DICAS = [
+/* ---------------- condução no período ----------------
+ * A nota é por período, até ontem, como a plataforma calcula (não por viagem).
+ * Faixas: % do tempo. Eventos: quantos no período, com a meta do cliente. */
+export const CONDUCAO = {
+  nota: 82,
+  km: 4820,
+  horas: 96,
+  kml: 2.6,
+  evolucao: [76, 79, 74, 81, 78, 82],
+  faixas: [
+    { nome: "Verde", pct: 64, cor: "var(--ck-green)" },
+    { nome: "Amarela", pct: 24, cor: "var(--ck-warn)" },
+    { nome: "Vermelha", pct: 12, cor: "var(--ck-crit)" },
+  ],
+};
+
+export type TipoEvento = "freada" | "velocidade" | "marcha_lenta";
+export const INDICADORES: { id: TipoEvento; nome: string; valor: number; meta: number }[] = [
+  { id: "freada", nome: "Freadas bruscas", valor: 9, meta: 4 },
+  { id: "velocidade", nome: "Excessos de velocidade", valor: 3, meta: 2 },
+  { id: "marcha_lenta", nome: "Paradas longas com motor ligado", valor: 5, meta: 5 },
+];
+
+export type Evento = {
+  /** Dias atrás, para o exemplo ficar sempre recente. */
+  ha: number;
+  hora: string;
+  tipo: TipoEvento;
+  titulo: string;
+  onde: string;
+  sev: "crit" | "warn" | "info";
+};
+export const EVENTOS: Evento[] = [
   {
-    tag: "ECONOMIA",
-    titulo: "Antecipe as reduções na Anhanguera",
-    texto:
-      "Entre os km 70 e 78 você freou forte 2 vezes. Tirando o pé 300 m antes, dá para economizar combustível e poupar os freios.",
-    impacto: "+0,2 km/L",
+    ha: 1,
+    hora: "07:12",
+    tipo: "velocidade",
+    titulo: "Excesso de velocidade (84 km/h)",
+    onde: "Rod. dos Bandeirantes, km 58",
+    sev: "crit",
   },
   {
-    tag: "SEGURANÇA",
-    titulo: "Atenção à velocidade na Bandeirantes",
-    texto:
-      "O limite para fretamento é 80 km/h. Manter até o limite evita multas e melhora sua nota de condução.",
-    impacto: "-1 evento",
+    ha: 1,
+    hora: "06:41",
+    tipo: "freada",
+    titulo: "Freada brusca",
+    onde: "Rod. Anhanguera, km 74",
+    sev: "warn",
   },
   {
-    tag: "ROTINA",
-    titulo: "Desligue o motor em paradas longas",
-    texto:
-      "Foram 9 min de marcha lenta no terminal. Acima de 3 min parado, vale desligar o motor.",
-    impacto: "-1,2 L/dia",
+    ha: 2,
+    hora: "14:48",
+    tipo: "marcha_lenta",
+    titulo: "Motor ligado parado (9 min)",
+    onde: "Terminal Barra Funda",
+    sev: "info",
+  },
+  {
+    ha: 3,
+    hora: "06:39",
+    tipo: "freada",
+    titulo: "Freada brusca",
+    onde: "Rod. Anhanguera, km 71",
+    sev: "warn",
+  },
+  {
+    ha: 5,
+    hora: "15:02",
+    tipo: "freada",
+    titulo: "Freada brusca",
+    onde: "Av. Marquês de São Vicente",
+    sev: "warn",
+  },
+  {
+    ha: 6,
+    hora: "07:20",
+    tipo: "velocidade",
+    titulo: "Excesso de velocidade (82 km/h)",
+    onde: "Rod. dos Bandeirantes, km 61",
+    sev: "crit",
   },
 ];
 
-/* O motorista vê a própria posição, o benchmark e as 3 maiores notas, sempre sem nomes.
- * O backend deve mandar só isto: nome de colega não pode nem chegar ao celular. */
-export const RANKING = { posicao: 4, total: 8, benchmark: 79, top3: [96, 91, 88] };
+/* Orientação fixa por indicador, sem inteligência artificial. */
+const DICA: Record<TipoEvento, { titulo: string; texto: string }> = {
+  freada: {
+    titulo: "Antecipe as freadas",
+    texto:
+      "Olhe mais longe, guarde distância e tire o pé antes. O veículo reduz sozinho, poupa os freios e gasta menos combustível.",
+  },
+  velocidade: {
+    titulo: "Fique dentro do limite",
+    texto:
+      "Confira a placa sempre que mudar de via. Manter o limite evita multa e é o que mais protege você e os passageiros.",
+  },
+  marcha_lenta: {
+    titulo: "Desligue o motor em paradas longas",
+    texto: "Parado por mais de 3 minutos, em local seguro, vale desligar o motor.",
+  },
+};
+/** Só o que passou da meta, do mais distante para o mais próximo. */
+export const dicas = () =>
+  INDICADORES.filter((i) => i.valor > i.meta)
+    .sort((a, b) => b.valor / b.meta - a.valor / a.meta)
+    .map((i) => ({ ...i, ...DICA[i.id] }));
 
-export const EVOLUCAO = [76, 79, 74, 81, 78, 82];
+/* O motorista vê a própria posição, o benchmark e as 3 maiores notas, sempre sem nomes.
+ * O backend deve mandar só isto: nome de colega não pode nem chegar ao celular.
+ * Com poucos motoristas dá para adivinhar de quem é a nota; abaixo de 10, as 3 maiores não aparecem. */
+export const RANKING = { posicao: 4, total: 32, benchmark: 79, top3: [96, 91, 88] };
+export const MIN_TOP3 = 10;

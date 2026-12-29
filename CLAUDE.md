@@ -35,7 +35,9 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
   - `src/routes/api/v1/$.ts`: repasse ao backend, com lista fechada de consultas. Endpoint novo precisa entrar nela.
   - `src/lib/api/`: chamadas, contratos Zod e sessão. O cliente (`group_id`) vai em toda chamada e chave de cache.
   - `src/lib/api/ferramentas.ts`: ferramentas do "Mais", uma definição por ferramenta, desenhadas por `src/components/ferramentas-real.tsx`.
+  - `src/components/relatorios-real.tsx`: tela única dos relatórios; filtros e colunas vêm da plataforma.
   - `src/components/gestor-real.tsx`: abas do gestor.
+- Motorista (só demonstração): `src/components/driver/`, com os dados de exemplo em `data.ts`. Rotas em `src/routes/motorista.*`.
 - `src/styles.css`:
   - Linhas 1–146: base Tailwind/shadcn + tokens da marca. Não mexer sem necessidade.
   - Daqui para baixo: estilos do Cockpit, todos com prefixo `ck-`.
@@ -79,7 +81,7 @@ npx prettier --write src/components/telemetry.tsx
 ```
 
 ## Próximos passos sugeridos
-1. Ligar os relatórios e o login do motorista por CPF (o login por CPF ainda não existe no backend).
+1. Ligar o app do motorista: as telas usam dados de exemplo até o backend ter login por CPF e consultas só com os dados do próprio motorista.
 2. Agrupar os pinos do mapa em frotas grandes.
-3. Telas de relatórios, perfil e configurações (com a escolha de tema) e notificações push.
+3. Telas de perfil e configurações (com a escolha de tema) e notificações push.
 4. Avaliar empacotamento como app (PWA ou Capacitor) ou porte para React Native.

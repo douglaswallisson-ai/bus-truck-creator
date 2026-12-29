@@ -11,10 +11,11 @@ import {
   type Kpi,
   type Linha,
 } from "@/lib/api/ferramentas";
-import { n1, tom } from "@/lib/api/formato";
+import { n1, simples, tom } from "@/lib/api/formato";
 import { Beta } from "@/components/beta";
 import { toolGroups } from "@/components/gestor-shell";
 import { Estado, Mais, Num } from "@/components/partes";
+import { Relatorios } from "@/components/relatorios-real";
 
 /* Ferramentas do "Mais": uma tela só, desenhada pela definição de cada uma. */
 
@@ -67,12 +68,6 @@ function Item({ l, abrir }: { l: Linha; abrir: (id: number) => void }) {
     <div className="ck-v gr-lin">{corpo}</div>
   );
 }
-
-const simples = (t: string) =>
-  t
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
 
 function TelaFerramenta({
   g,
@@ -201,7 +196,10 @@ export function Ferramentas({
   const [item, setItem] = useState<string | null>(null);
   const menu = useQuery(c.menu());
   const ligada = (nome: string) =>
-    nome in FERRAMENTAS_API || nome in ABAS || PAINEIS.includes(nome);
+    nome in FERRAMENTAS_API ||
+    nome in ABAS ||
+    PAINEIS.includes(nome) ||
+    nome.startsWith("Relatórios/");
   /** Fora do menu do usuário no core, a ferramenta não aparece aqui também (Beta aparece para todos). */
   const liberada = (nome: string) => {
     const slug = FERRAMENTAS_API[nome]?.slug ?? SLUG[nome];
@@ -240,6 +238,8 @@ export function Ferramentas({
         </div>
       </Estado>
     );
+
+  if (sel.name === "Relatórios") return <Relatorios g={g} voltar={() => setGrupo(null)} />;
 
   const nome = `${sel.name}/${item}`;
   const f = item ? FERRAMENTAS_API[nome] : undefined;
