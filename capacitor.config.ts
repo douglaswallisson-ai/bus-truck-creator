@@ -1,9 +1,9 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-/* O appId precisa ser o mesmo do app que está na loja para chegar como atualização dele.
- * "br.com.exemplo.gestor" é provisório: trocar antes de rodar `npx cap add`. */
+/* App novo na loja, separado do que já existe. O appId não pode mudar depois da primeira publicação.
+ * Não diz "gestor" porque a área do motorista entra neste mesmo app. */
 const config: CapacitorConfig = {
-  appId: "br.com.exemplo.gestor",
+  appId: "br.com.sstelematica.app",
   appName: "SS Telemática",
   webDir: "dist/client",
   plugins: {

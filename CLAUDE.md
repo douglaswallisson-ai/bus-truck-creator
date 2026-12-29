@@ -86,4 +86,4 @@ npx prettier --write src/components/telemetry.tsx
 1. Ligar o app do motorista: as telas usam dados de exemplo até o backend ter login por CPF e consultas só com os dados do próprio motorista.
 2. Agrupar os pinos do mapa em frotas grandes.
 3. Telas de perfil e configurações (com a escolha de tema) e notificações push.
-4. Lojas: ícone em alta, `appId` definitivo e teste em aparelho (Capacitor já configurado).
+4. Lojas: ícone em alta e teste em aparelho (Capacitor já configurado, `appId` definido).
