@@ -123,7 +123,7 @@ export async function api<S extends z.ZodTypeAny>(
   if (!r.ok) {
     const padrao =
       r.status === 403 && auth
-        ? "Seu usuário não tem permissão para ver isto."
+        ? "Seu usuário não tem permissão para ver isto. Peça a liberação ao administrador."
         : r.status >= 500 && r.status !== 503 && r.status !== 504
           ? "A plataforma teve um problema. Tente de novo."
           : undefined;

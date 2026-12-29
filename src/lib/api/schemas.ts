@@ -154,3 +154,32 @@ export const askSchema = z.object({
   conversation: z.object({ id: z.string() }),
   answer: z.object({ text: z.string(), gaps: z.array(z.string()).default([]) }),
 });
+
+const menuItem = z.object({ slug: z.string() });
+export const menuSchema = z.object({
+  categories: z.array(z.object({ tools: z.array(menuItem) })),
+  top_level: z.array(menuItem),
+  global_tools: z.array(menuItem),
+});
+
+export const planoMesesSchema = z.object({
+  meses: z.array(z.object({ inicio: z.string(), fim: z.string(), dias_com_dado: z.number() })),
+});
+export const planoSchema = z.object({
+  periodo: z.object({ inicio: z.string(), fim: z.string() }),
+  acoes_ordenadas: z.array(
+    z.object({
+      posicao: z.number(),
+      chave: z.string(),
+      severidade: txt,
+      porque: txt,
+      recomendacao: txt,
+      efeito_esperado: txt,
+      prazo_dias: num,
+      dono_sugerido: txt,
+    }),
+  ),
+  insight: z
+    .object({ texto: z.string(), blocos: z.object({ narrativa: z.string() }).nullish() })
+    .nullish(),
+});

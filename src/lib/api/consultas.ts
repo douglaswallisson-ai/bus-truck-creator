@@ -1,14 +1,14 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api } from "./http";
+import { dia } from "./formato";
+import type { Ferramenta } from "./ferramentas";
 import * as s from "./schemas";
 
 /* Consultas do gestor. O cliente (g) vai em toda chamada e em toda chave de cache: trocar de cliente
  * nunca mostra dado do anterior. Intervalos iguais aos do front web. */
 const MIN = 60_000;
 
-/** Dia de hoje em Brasília (AAAA-MM-DD), como o core espera. */
-export const hoje = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+export const hoje = () => dia();
 
 export const posicoes = (g: string) =>
   queryOptions({
@@ -132,4 +132,50 @@ export const perguntar = (g: string, conversation_id: string | null, text: strin
   api("assistant/messages", s.askSchema, {
     query: { group_id: g },
     body: { conversation_id, text },
+  });
+
+/** Ferramentas que o usuário tem liberadas: a mesma lista que monta o menu do sistema web. */
+export const menu = () =>
+  queryOptions({
+    queryKey: ["menu"],
+    queryFn: async ({ signal }) => {
+      const m = await api("me/tools", s.menuSchema, { signal });
+      return [...m.top_level, ...m.global_tools, ...m.categories.flatMap((x) => x.tools)].map(
+        (t) => t.slug,
+      );
+    },
+    staleTime: 5 * MIN,
+  });
+export const ferramenta = (g: string, nome: string, f: Ferramenta, unidade: number | null) =>
+  infiniteQueryOptions({
+    queryKey: ["ferramenta", g, nome, hoje(), unidade],
+    queryFn: ({ signal, pageParam }) => f.buscar(g, pageParam, signal, unidade),
+    initialPageParam: "",
+    getNextPageParam: (u) => u.proxima,
+    staleTime: MIN,
+  });
+export const resumoFerramenta = (g: string, nome: string, f: Ferramenta) =>
+  queryOptions({
+    queryKey: ["ferramenta-resumo", g, nome, hoje()],
+    queryFn: ({ signal }) => f.resumo!(g, signal),
+    enabled: !!f.resumo,
+    staleTime: MIN,
+  });
+/** Plano de ação do mês mais novo com dado. `null` = cliente sem o painel ou sem carga. */
+export const planoAcao = (g: string) =>
+  queryOptions({
+    queryKey: ["plano", g, hoje()],
+    queryFn: async ({ signal }) => {
+      const { meses } = await api("ai-fleet/meses", s.planoMesesSchema, {
+        query: { group_id: g },
+        signal,
+      });
+      const mes = meses.find((m) => m.dias_com_dado > 0);
+      if (!mes) return null;
+      return api("ai-fleet/painel", s.planoSchema, {
+        query: { group_id: g, inicio: mes.inicio, fim: mes.fim },
+        signal,
+      });
+    },
+    staleTime: 10 * MIN,
   });

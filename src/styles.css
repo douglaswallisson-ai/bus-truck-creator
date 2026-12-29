@@ -699,3 +699,7 @@ body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size
 .cl-linha .cl-mono{width:56px;height:56px;flex:none;border-radius:12px;font-size:18px}
 .en-demo{display:flex;flex-direction:column;gap:8px}
 .ck-sheet>.ck-btn{flex:none;width:100%;min-height:46px}
+.gr-lin .ck-vt small{white-space:normal;overflow-wrap:anywhere}
+.gr-lin .ck-vs b{font-size:19px}
+.gr-lin .ck-tag{display:inline-block;margin-top:5px;padding:3px 7px}
+.gr-plano p{font-size:13.5px;line-height:1.5;margin-top:6px}

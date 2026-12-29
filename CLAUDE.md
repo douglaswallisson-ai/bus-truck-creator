@@ -13,7 +13,11 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
 - **O Lovable sincroniza com a `main`.** Não reescrever histórico (sem force push, rebase ou amend de commits já enviados). A `main` precisa sempre buildar.
 - O lockfile oficial é o `bun.lock`. Se usar npm, rode `npm install --package-lock=false` e **não** commite `package-lock.json`.
 - O dev server regenera `src/routeTree.gen.ts` só com diferença de fim de linha (CRLF). Descarte com `git checkout -- src/routeTree.gen.ts`, a não ser que você tenha criado uma rota nova.
-- Os dados são **de exemplo** e ficam fixos em `src/components/telemetry.tsx`. Ainda não existe API conectada. Deixe sempre claro na interface que são dados demonstrativos.
+- O app tem dois modos que **nunca se misturam**:
+  - **Demonstração:** dados de exemplo fixos em `src/components/telemetry.tsx`, sempre identificados como exemplo na interface.
+  - **Real:** API do SS Fleet (`ss-fleet-core`), usada como está. Nenhuma mudança de backend é feita por este projeto.
+- No modo real, sem dado aparece "—", nunca zero nem número de exemplo. O que ainda não tem dado leva o selo Beta.
+- O repositório é público: nada de senha, endereço da API ou nome de cliente no código. O endereço vem de `SS_API_URL` (variável só do servidor; no computador, em `.env.local`).
 - Textos da interface em português do Brasil.
 
 ## Onde está cada coisa
@@ -27,6 +31,11 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
   - Telas: `home`, `map`, `fleet`, `driving`, `plan`.
   - Painéis sobrepostos (componente `Panel`): alertas e detalhe do veículo.
   - `useShared` guarda entre rotas o tema, as tarefas concluídas, os alertas tratados, o filtro e o veículo selecionado. Cada rota monta o componente de novo.
+- Modo real:
+  - `src/routes/api/v1/$.ts`: repasse ao backend, com lista fechada de consultas. Endpoint novo precisa entrar nela.
+  - `src/lib/api/`: chamadas, contratos Zod e sessão. O cliente (`group_id`) vai em toda chamada e chave de cache.
+  - `src/lib/api/ferramentas.ts`: ferramentas do "Mais", uma definição por ferramenta, desenhadas por `src/components/ferramentas-real.tsx`.
+  - `src/components/gestor-real.tsx`: abas do gestor.
 - `src/styles.css`:
   - Linhas 1–146: base Tailwind/shadcn + tokens da marca. Não mexer sem necessidade.
   - Daqui para baixo: estilos do Cockpit, todos com prefixo `ck-`.
@@ -70,7 +79,7 @@ npx prettier --write src/components/telemetry.tsx
 ```
 
 ## Próximos passos sugeridos
-1. Conectar dados reais de telemetria: trocar os arrays `vehicles`, `alerts` e `tasks` por API + React Query (o `QueryClient` já está no root).
-2. Mapa real (Leaflet/Mapbox) no lugar do SVG ilustrativo.
+1. Ligar os relatórios e o login do motorista por CPF (o login por CPF ainda não existe no backend).
+2. Agrupar os pinos do mapa em frotas grandes.
 3. Telas de relatórios, perfil e configurações (com a escolha de tema) e notificações push.
 4. Avaliar empacotamento como app (PWA ou Capacitor) ou porte para React Native.

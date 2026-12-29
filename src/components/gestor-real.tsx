@@ -15,7 +15,6 @@ import {
   Mail,
   Map as MapIcon,
   MessageSquare,
-  RefreshCw,
   Search,
   TriangleAlert,
   Truck,
@@ -23,42 +22,17 @@ import {
 import selma from "@/assets/selma-portrait.png";
 import type { User } from "@/lib/auth";
 import * as c from "@/lib/api/consultas";
+import { hora, n1, nomeVeiculo, tom } from "@/lib/api/formato";
 import { sair } from "@/lib/api/sessao";
 import type { Bands, FleetVehicle, Position, SafetyEvent, VehicleRef } from "@/lib/api/schemas";
-import { Beta } from "@/components/beta";
 import { LiveMap } from "@/components/live-map";
+import { Ferramentas, Plano } from "@/components/ferramentas-real";
+import { Estado, Mais, Num } from "@/components/partes";
 import { SelmaReal } from "@/components/selma-real";
-import { GestorShell, Panel, Portal, semi, toolGroups } from "@/components/gestor-shell";
+import { GestorShell, Panel, Portal, semi } from "@/components/gestor-shell";
 
 /* App do gestor com os dados do ss-fleet-core. Aqui não entra número de exemplo:
  * o que a plataforma não mandou aparece como "—". Nota, faixa e situação vêm prontas do core. */
-
-const n1 = (v: number | null | undefined, casas = 1) =>
-  v == null ? "—" : v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
-const nomeVeiculo = (v: VehicleRef) =>
-  [v.plate, v.description].filter(Boolean).join(" · ") || (v.id ? `Veículo ${v.id}` : "Veículo");
-/** Hora do core (Brasília, sem fuso): "14:03", com o dia se não for de hoje. */
-const hora = (iso?: string | null) =>
-  !iso
-    ? "—"
-    : iso.slice(0, 10) === c.hoje()
-      ? iso.slice(11, 16)
-      : `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`;
-const TOM: Record<string, string> = {
-  good: "var(--ck-green)",
-  info: "var(--ck-cyan)",
-  warn: "var(--ck-maint)",
-  bad: "var(--ck-crit)",
-  neutral: "var(--ck-mut)",
-  green: "#5a9c3a",
-  green_light: "#8cc96a",
-  green_dark: "#3c7328",
-  orange: "var(--ck-maint)",
-  gray: "#9aa7b8",
-  yellow: "var(--ck-warn)",
-  red: "var(--ck-crit)",
-};
-const tom = (t: string) => TOM[t] ?? "var(--ck-mut)";
 
 /* Estado do veículo no mapa: a mesma classificação do front web (features/positions/derive.ts). */
 type Estado = "moving" | "idleOn" | "stopped" | "noSignal";
@@ -88,70 +62,8 @@ const SITUACAO = [
 /* O que passa de uma aba para outra. Guarda o cliente: de outro cliente, não vale. */
 let passagem: { g: string; veiculo?: number; situacao?: string } | null = null;
 
-/** Carregando e falha de cada bloco, sem derrubar o resto da tela. */
-function Estado({ q, children }: { q: UseQueryResult<unknown>; children: ReactNode }) {
-  if (q.data !== undefined)
-    return (
-      <>
-        {q.isRefetchError && (
-          <p className="ck-note" role="status">
-            Sem atualizar agora. Mostrando os últimos dados recebidos.
-          </p>
-        )}
-        {children}
-      </>
-    );
-  if (q.isError)
-    return (
-      <div className="ck-empty" role="alert">
-        <p>{q.error.message}</p>
-        <button className="ck-chip" onClick={() => void q.refetch()}>
-          <RefreshCw size={14} /> Tentar de novo
-        </button>
-      </div>
-    );
-  return (
-    <p className="ck-empty" role="status">
-      Carregando…
-    </p>
-  );
-}
-/** Número com unidade; sem dado, só o traço. */
-function Num({ v, u }: { v: string; u?: string }) {
-  return (
-    <b className="ck-num">
-      {v}
-      {u && v !== "—" && v !== "…" && <em>{u}</em>}
-    </b>
-  );
-}
 /** Número de um cartão pequeno: "…" carregando, "—" sem dado ou com falha. */
 const valor = (q: UseQueryResult<unknown>, v: string) => (q.isPending ? "…" : v);
-
-function Mais({
-  q,
-}: {
-  q: {
-    hasNextPage: boolean;
-    isFetchingNextPage: boolean;
-    isFetchNextPageError: boolean;
-    fetchNextPage: () => unknown;
-  };
-}) {
-  return q.hasNextPage ? (
-    <button
-      className="ck-btn ghost"
-      disabled={q.isFetchingNextPage}
-      onClick={() => void q.fetchNextPage()}
-    >
-      {q.isFetchingNextPage
-        ? "Carregando…"
-        : q.isFetchNextPageError
-          ? "Não carregou. Tentar de novo"
-          : "Carregar mais"}
-    </button>
-  ) : null;
-}
 
 function Medidor({
   pct,
@@ -621,88 +533,6 @@ function Conducao({ g }: { g: string }) {
   );
 }
 
-function Plano({ conversar }: { conversar: () => void }) {
-  return (
-    <div className="ck-stack">
-      <div className="ck-card ck-selma-hero">
-        <img src={selma} alt="Selma" />
-        <div>
-          <strong>SELMA</strong>
-          <h2>Pergunte sobre os dados da sua operação.</h2>
-        </div>
-      </div>
-      <button className="ck-btn" onClick={conversar}>
-        <MessageSquare size={17} /> Conversar com a Selma
-      </button>
-      <p className="ck-note">
-        <Beta /> O plano de ação com economia prevista ainda não existe na plataforma. Quando
-        existir, aparece aqui.
-      </p>
-    </div>
-  );
-}
-
-function Ferramentas({ conversar }: { conversar: () => void }) {
-  const [grupo, setGrupo] = useState<string | null>(null);
-  const [item, setItem] = useState<string | null>(null);
-  const sel = toolGroups.find((x) => x.name === grupo);
-  if (!sel)
-    return (
-      <div className="ck-apps">
-        <button className="ck-app" onClick={conversar}>
-          <span className="ck-vi">
-            <MessageSquare size={20} />
-          </span>
-          <strong>Chat com a Selma</strong>
-        </button>
-        <Link to="/conducao" className="ck-app">
-          <span className="ck-vi">
-            <Truck size={20} />
-          </span>
-          <strong>Condução</strong>
-        </Link>
-        {toolGroups.map((x) => (
-          <button key={x.name} className="ck-app" onClick={() => setGrupo(x.name)}>
-            <span className="ck-vi">
-              <x.icon size={20} />
-            </span>
-            <strong>{x.name}</strong>
-            <Beta />
-          </button>
-        ))}
-      </div>
-    );
-  return (
-    <div className="ck-stack">
-      <div>
-        <button className="ck-chip" onClick={() => (item ? setItem(null) : setGrupo(null))}>
-          <ChevronLeft size={14} /> {item ? sel.name : "Todas as ferramentas"}
-        </button>
-      </div>
-      {item ? (
-        <div className="ck-card ck-pad">
-          <h2>
-            {item} <Beta />
-          </h2>
-          <p className="ck-empty">Esta ferramenta ainda não está ligada no app.</p>
-        </div>
-      ) : (
-        <div className="ck-apps">
-          {sel.items.map((i) => (
-            <button key={i} className="ck-app" onClick={() => setItem(i)}>
-              <span className="ck-vi">
-                <sel.icon size={20} />
-              </span>
-              <strong>{i}</strong>
-              <Beta />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function PainelVeiculo({
   g,
   id,
@@ -987,13 +817,20 @@ export function GestorReal({ view, user }: { view: string; user: User }) {
     },
     Condução: { node: <Conducao g={g} />, title: "Condução", sub: "Até ontem", key: "driving" },
     "Plano de ação": {
-      node: <Plano conversar={conversar} />,
+      node: <Plano key={g} g={g} conversar={conversar} />,
       title: "Selma",
       sub: "Assistente de dados",
       key: "plan",
     },
     Mais: {
-      node: <Ferramentas conversar={conversar} />,
+      node: (
+        <Ferramentas
+          key={g}
+          {...tela}
+          conversar={conversar}
+          verAlertas={() => setAlertas("todos")}
+        />
+      ),
       title: "Mais",
       sub: "Ferramentas da plataforma SS",
       key: "tools",

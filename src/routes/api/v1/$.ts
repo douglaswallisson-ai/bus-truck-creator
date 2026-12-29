@@ -20,6 +20,24 @@ const GET = [
   /^safety-events$/,
   /^safety-events\/summary$/,
   /^assistant\/suggestions$/,
+  /^me\/tools$/,
+  /^ai-fleet\/(meses|painel)$/,
+  // ferramentas do "Mais": só leitura (src/lib/api/ferramentas.ts)
+  /^(drivers|driver-journeys|driver-rewards|driver-score-config|users|subgroups|vehicles)$/,
+  /^(fleet-benchmark|devices|tires|alarms|pois|fences|passengers|cost-centers)$/,
+  /^(bus-lines|bus-line-groups|bus-line-shifts)$/,
+  /^bus-trips(\/overview)?$/,
+  /^fleet-hardware(\/summary)?$/,
+  /^video-alerts(\/summary)?$/,
+  /^fuel\/(overview|stations)$/,
+  /^fines\/(board|summary)$/,
+  /^synoptic\/(urban|charter)$/,
+  /^maintenance\/(summary|preventive|alerts)$/,
+  /^maintenance\/(diagnostics|dpf)\/(summary|vehicles)$/,
+  /^management\/overview$/,
+  /^operational-panel\/today$/,
+  /^emissions\/co2$/,
+  /^support\/faq$/,
 ];
 const POST = [
   /^auth\/(login|refresh|logout|forgot-password)$/,
@@ -33,7 +51,30 @@ const LISTAS = new Set([
   "fleet-vehicles",
   "driver-performance",
   "safety-events",
+  "drivers",
+  "driver-journeys",
+  "driver-rewards",
+  "driver-score-config",
+  "users",
+  "subgroups",
+  "vehicles",
+  "fleet-benchmark",
+  "fleet-hardware",
+  "devices",
+  "tires",
+  "alarms",
+  "pois",
+  "fences",
+  "passengers",
+  "cost-centers",
+  "bus-lines",
+  "bus-line-groups",
+  "bus-line-shifts",
+  "bus-trips",
+  "video-alerts",
 ]);
+/* Consultas que o core demora a montar: a Selma leva minutos; o plano soma o mês inteiro. */
+const PRAZO: Record<string, number> = { "assistant/messages": 300_000, "ai-fleet/painel": 120_000 };
 const MAX_CORPO = 16_384;
 
 const erro = (status: number, detail: string) =>
@@ -70,7 +111,7 @@ async function repassar(request: Request, permitidos: RegExp[]): Promise<Respons
       headers,
       body,
       redirect: "manual",
-      signal: AbortSignal.timeout(caminho === "assistant/messages" ? 300_000 : 60_000),
+      signal: AbortSignal.timeout(PRAZO[caminho] ?? 60_000),
     });
   } catch {
     return erro(504, "A plataforma não respondeu. Tente de novo.");
