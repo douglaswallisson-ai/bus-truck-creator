@@ -16,7 +16,7 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
   - **Demonstração:** dados de exemplo fixos em `src/components/telemetry.tsx`, sempre identificados como exemplo na interface.
   - **Real:** API do SS Fleet (`ss-fleet-core`), usada como está. Nenhuma mudança de backend é feita por este projeto.
 - No modo real, sem dado aparece "—", nunca zero nem número de exemplo. O que ainda não tem dado leva o selo Beta.
-- O repositório é público: nada de senha, endereço da API ou nome de cliente no código. O endereço vem de `SS_API_URL` (variável só do servidor; no computador, em `.env.local`).
+- O repositório é público: nada de senha, chave ou nome de cliente no código. O endereço da API está em `src/routes/api/v1/$.ts` por decisão do produto (30/12/2026); `SS_API_URL` (só do servidor) troca o ambiente.
 - Textos da interface em português do Brasil.
 
 ## Onde está cada coisa

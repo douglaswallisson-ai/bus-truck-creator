@@ -5,8 +5,9 @@ import { LISTAS } from "@/lib/api/listas";
  * O core só aceita navegador de endereços cadastrados (CORS); de servidor para servidor isso não se
  * aplica, e é assim que o front web do time também conecta (regra de proxy do Amplify).
  *
- * SS_API_URL (só no servidor, nunca VITE_) = endereço da API, sem barra no fim.
+ * SS_API_URL (só no servidor, nunca VITE_) troca o endereço, para apontar a outro ambiente.
  * Só passa o que está nesta lista: o app não vira porta de entrada para o resto do core. */
+const PLATAFORMA = "https://fleetcore.sstelematica.com.br:8443";
 const GET = [
   /^auth\/me$/,
   /^groups$/,
@@ -59,8 +60,7 @@ async function repassar(request: Request, permitidos: RegExp[]): Promise<Respons
   const caminho = url.pathname.replace(/^\/api\/v1\//, "").replace(/\/$/, "");
   if (!permitidos.some((r) => r.test(caminho))) return erro(404, "Consulta não disponível no app.");
 
-  const base = process.env["SS_API_URL"]?.replace(/\/+$/, "");
-  if (!base) return erro(503, "O app ainda não foi ligado à plataforma (falta SS_API_URL).");
+  const base = (process.env["SS_API_URL"] || PLATAFORMA).replace(/\/+$/, "");
 
   const headers = new Headers({ accept: request.headers.get("accept") ?? "application/json" });
   const token = request.headers.get("authorization");
