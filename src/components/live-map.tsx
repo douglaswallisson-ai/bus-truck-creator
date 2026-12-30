@@ -105,7 +105,7 @@ export function LiveMap({
         L.polyline(p.trail, { color: "#fff", weight: 8, opacity: 0.9, interactive: false }).addTo(
           g,
         );
-        L.polyline(p.trail, { color: "#2651A6", weight: 4, interactive: false }).addTo(g);
+        L.polyline(p.trail, { color: "#3c4b64", weight: 4, interactive: false }).addTo(g);
       }
       L.marker(p.at, {
         icon: L.divIcon({

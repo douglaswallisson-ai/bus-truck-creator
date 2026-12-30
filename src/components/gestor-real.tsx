@@ -150,7 +150,7 @@ function Linha({ v, abrir }: { v: FleetVehicle; abrir: (id: number) => void }) {
       <span className="ck-vt">
         <strong>{nomeVeiculo(v.vehicle)}</strong>
         <small>
-          {[[v.brand, v.model].filter(Boolean).join(" "), v.situation.label]
+          {[v.situation.label, [v.brand, v.model].filter(Boolean).join(" ")]
             .filter(Boolean)
             .join(" · ")}
         </small>

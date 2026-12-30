@@ -4,7 +4,7 @@ Leia também o `AGENTS.md` (regras do Lovable).
 
 ## O que é este projeto
 App de telemetria para o **gestor de frota** da SS Telemática (ônibus de fretamento, ônibus urbano e caminhões de carga).
-O projeto nasceu no Lovable como telas web e virou app mobile-first. Desde 30/12/2026 usa o **visual do sistema web** (`src/styles/index.css` do `ss-fleet-dash`), escolhido pelo Douglas, só no **tema claro**. O prefixo `ck-` vem do modelo anterior, "Cockpit".
+O projeto nasceu no Lovable como telas web e virou app mobile-first. Desde 30/12/2026 usa o **visual padrão de 08/10/2026**, do bloco "Visual padrão" no fim de `src/styles.css` do `push-it-on-over`. O `ss-fleet-dash` ainda está no visual antigo, azul e arredondado: não copiar de lá. É só no **tema claro**. O prefixo `ck-` vem do modelo anterior, "Cockpit".
 
 Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react. Deploy pelo Lovable (Cloudflare/nitro).
 
@@ -53,11 +53,12 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
 - **Computador (≥ 960px):** menu lateral e conteúdo em duas colunas (`.ck-cols`). O mapa ocupa a altura toda, com o painel do veículo flutuando.
 
 ## Identidade visual (tokens `--ck-*`, bloco `data-mode="light"`)
-- **Marca:** navy `#20448C`, azul de ação `#2651A6` (`--ck-cyan`, nome antigo), verde `#7FBF50` (`--ck-hl`), só no item ativo do menu e no destaque.
-- **Fundo** `#dde5ea`, cartões brancos com sombra leve, menu e barra inferior grafite `#33475b`.
+- **Cantos** de 4 px em tudo (`--ck-r`), menos fotos, pinos e pontos. **Fonte** do próprio aparelho.
+- **Fundo** `#ebedef`, cartões brancos com borda `#d8dbe0` e sombra curta, texto `#3c4b64`.
+- **Menu e barra inferior** `#3c4b64`; item ativo com verde translúcido e faixa verde.
+- **Ação:** botão verde `#78c052` (`--ck-pri`), link e ícone `#5a9c3a` (`--ck-cyan`, nome antigo).
 - **Situação no mapa** (`--st-*`): movimento `#2f9e44`, ligado parado `#e0a526`, desligado `#7b8794`, sem sinal `#111827`.
 - **Severidade:** crítico `#c0392b`, atenção `#b5590c`.
-- Texto e ícone sobre o verde são escuros: branco sobre `#7FBF50` não tem contraste.
 - Letra mínima de 12 px (menos a placa e os selos).
 
 ## Comandos

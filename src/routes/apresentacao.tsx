@@ -24,6 +24,9 @@ export const Route = createFileRoute("/apresentacao")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" },
+    ],
   }),
   component: CommercialDeck,
 });

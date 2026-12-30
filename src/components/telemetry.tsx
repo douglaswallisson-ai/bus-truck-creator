@@ -574,7 +574,7 @@ function Demonstracao({ view }: { view: string }) {
               preserveAspectRatio="none"
               aria-hidden="true"
             >
-              <polygon points={`0,36 ${pts.join(" ")} 150,36`} fill="#2651A6" opacity=".12" />
+              <polygon points={`0,36 ${pts.join(" ")} 150,36`} fill="#78c052" opacity=".12" />
               <polyline
                 points={pts.join(" ")}
                 fill="none"
@@ -1215,7 +1215,7 @@ function Demonstracao({ view }: { view: string }) {
                         y={cy + (R + 30) * s + 4}
                         textAnchor="middle"
                         fontSize="10"
-                        fontFamily="Inter, system-ui"
+                        fontFamily="system-ui"
                         fill="var(--ck-mut)"
                       >
                         {k}
