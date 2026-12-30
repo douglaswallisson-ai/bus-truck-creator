@@ -34,12 +34,14 @@ import {
   INDICADORES,
   MIN_TOP3,
   RANKING,
-  RESUMO_MES,
   TIPOS_BATIDA,
   VIAGEM,
   dicas,
+  duracao,
   escalaSemana,
   folhaDoMes,
+  resumoMes,
+  saldo,
   type Batida,
   type ChecklistRegistro,
 } from "./data";
@@ -83,7 +85,8 @@ function useCamera(facing: "user" | "environment", active: boolean) {
         }
         setOn(true);
       } catch {
-        if (!cancel) setErr("Não foi possível abrir a câmera. Verifique a permissão do navegador.");
+        if (!cancel)
+          setErr("Não foi possível abrir a câmera. Verifique a permissão de uso da câmera.");
       }
     })();
     return () => {
@@ -95,16 +98,21 @@ function useCamera(facing: "user" | "environment", active: boolean) {
   return { videoRef, err, on };
 }
 
-function snap(video: HTMLVideoElement, size = 480): string {
+function snap(video: HTMLVideoElement | ImageBitmap, size = 480): string {
   const c = document.createElement("canvas");
-  const w = video.videoWidth || size;
-  const h = video.videoHeight || size;
+  const w = ("videoWidth" in video ? video.videoWidth : video.width) || size;
+  const h = ("videoWidth" in video ? video.videoHeight : video.height) || size;
   const s = Math.min(1, size / Math.max(w, h));
   c.width = Math.round(w * s);
   c.height = Math.round(h * s);
   c.getContext("2d")?.drawImage(video, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.72);
 }
+
+const saudacao = () => {
+  const h = new Date().getHours();
+  return h < 5 || h >= 18 ? "Boa noite" : h < 12 ? "Bom dia" : "Boa tarde";
+};
 
 const agora = () => {
   const d = new Date();
@@ -180,9 +188,13 @@ export function DriverApp({ view = "home" }: { view?: View }) {
 
   const screens: Record<View, { node: ReactNode; title: string; sub: string }> = {
     home: {
-      node: <HomeScreen nome={nome} batidas={batidas} checklist={checklist} vinculo={vinculo} />,
-      title: `Olá, ${nome.split(" ")[0]}`,
-      sub: "Seu dia na palma da mão",
+      node: <HomeScreen batidas={batidas} checklist={checklist} vinculo={vinculo} />,
+      title: `${saudacao()}, ${nome.split(" ")[0]}`,
+      sub: new Date().toLocaleDateString("pt-BR", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+      }),
     },
     checklist: {
       node: <ChecklistScreen registro={checklist} onSaved={refresh} setToast={setToast} />,
@@ -375,12 +387,10 @@ const VerRota = () => (
 /* Início                                                              */
 /* ------------------------------------------------------------------ */
 function HomeScreen({
-  nome,
   batidas,
   checklist,
   vinculo,
 }: {
-  nome: string;
   batidas: Batida[];
   checklist: ChecklistRegistro | null;
   vinculo: { veiculo: string; hora: string } | null;
@@ -390,19 +400,6 @@ function HomeScreen({
   const principal = dicas()[0];
   return (
     <div className="ck-stack">
-      <div className="ck-greet">
-        <span>
-          Bom dia, <b>{nome.split(" ")[0]}</b> 👋
-        </span>
-        <span>
-          {new Date().toLocaleDateString("pt-BR", {
-            weekday: "long",
-            day: "2-digit",
-            month: "long",
-          })}
-        </span>
-      </div>
-
       <section className="ck-card ck-pad">
         <div className="ck-sec" style={{ marginTop: 0 }}>
           <span>
@@ -455,7 +452,7 @@ function HomeScreen({
             <ClipboardCheck size={13} /> Checklist <Beta />
           </small>
           <b className={checklist ? "ck-good" : "ck-mid"} style={{ fontSize: 17 }}>
-            {checklist ? "Enviado" : "Pendente"}
+            {checklist ? "Feito" : "Pendente"}
           </b>
           <small>{checklist ? `às ${checklist.enviadoEm}` : "faça antes de sair"}</small>
         </Link>
@@ -510,7 +507,13 @@ function HomeScreen({
               Placa {DRIVER.veiculo.placa} · {DRIVER.id}
             </small>
           </div>
-          <span className="ck-pill">{vinculo ? "Vinculado" : "Aguardando QR"}</span>
+          <span className="ck-pill">
+            {!vinculo
+              ? "Aguardando QR"
+              : vinculo.veiculo === DRIVER.id
+                ? "Vinculado"
+                : `Você está no ${vinculo.veiculo}`}
+          </span>
         </div>
       </section>
     </div>
@@ -538,7 +541,12 @@ function ChecklistScreen({
   const total = CHECKLIST.reduce((n, g) => n + g.itens.length, 0);
   const feitos = Object.keys(resp).length;
   const problemas = Object.values(resp).filter((v) => v === "nok").length;
-  const pronto = feitos === total && fotos.length > 0;
+  const semDescricao = Object.entries(resp).some(([id, v]) => v === "nok" && !obs[id]?.trim());
+  const falta = [
+    feitos < total && `responder ${total - feitos} ${total - feitos > 1 ? "itens" : "item"}`,
+    semDescricao && "descrever o problema",
+    !fotos.length && "tirar 1 foto",
+  ].filter(Boolean);
 
   if (registro && !redo) {
     const probs = Object.values(registro.respostas).filter((v) => v === "nok").length;
@@ -548,7 +556,7 @@ function ChecklistScreen({
           <span className="ck-vi ck-okvi">
             <Check size={22} />
           </span>
-          <strong>Checklist enviado às {registro.enviadoEm}</strong>
+          <strong>Checklist concluído às {registro.enviadoEm}</strong>
           <small>
             {Object.keys(registro.respostas).length} itens verificados ·{" "}
             {probs > 0 ? `${probs} com problema` : "nenhum problema"} · {registro.fotos.length}{" "}
@@ -578,13 +586,13 @@ function ChecklistScreen({
     if (!files) return;
     Array.from(files)
       .slice(0, 4 - fotos.length)
-      .forEach((file) => {
-        const r = new FileReader();
-        r.onload = () => {
-          if (typeof r.result === "string") setFotos((f) => [...f, r.result as string].slice(0, 4));
-        };
-        r.readAsDataURL(file);
-      });
+      .forEach((file) =>
+        // Foto reduzida: a original não cabe no armazenamento do aparelho.
+        createImageBitmap(file).then(
+          (img) => setFotos((f) => [...f, snap(img, 900)].slice(0, 4)),
+          () => setToast("Não foi possível usar esta foto. Tire outra."),
+        ),
+      );
   };
 
   const enviar = () => {
@@ -597,7 +605,7 @@ function ChecklistScreen({
     };
     saveJSON(`ss-drv-checklist:${todayKey()}`, reg);
     setRedo(false);
-    setToast("Checklist enviado com sucesso");
+    setToast("Checklist salvo neste aparelho");
     onSaved();
   };
 
@@ -675,7 +683,7 @@ function ChecklistScreen({
 
       <section className="ck-card ck-pad">
         <div className="ck-sec" style={{ marginTop: 0 }}>
-          <span>FOTO DO CAMINHÃO *</span>
+          <span>FOTO DO VEÍCULO *</span>
           <span>{fotos.length}/4</span>
         </div>
         <div className="ck-photos">
@@ -710,13 +718,13 @@ function ChecklistScreen({
           }}
         />
         <small className="ck-note" style={{ marginTop: 8 }}>
-          <ImagePlus size={13} /> Tire ao menos 1 foto geral do veículo antes de enviar.
+          <ImagePlus size={13} /> Tire ao menos 1 foto geral do veículo antes de concluir.
         </small>
       </section>
 
-      <button className="ck-btn" disabled={!pronto} onClick={enviar}>
+      <button className="ck-btn" disabled={falta.length > 0} onClick={enviar}>
         <Check size={17} />
-        {pronto ? "Enviar checklist" : `Responda ${total - feitos} item(ns) e tire 1 foto`}
+        {falta.length ? `Falta ${falta.join(" e ")}` : "Concluir checklist"}
       </button>
     </div>
   );
@@ -849,6 +857,7 @@ function PontoScreen({
 function EscalaScreen({ batidasHoje }: { batidasHoje: Batida[] }) {
   const semana = escalaSemana();
   const folha = folhaDoMes();
+  const mes = resumoMes();
   const hojeRot = `${new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} · hoje`;
   return (
     <div className="ck-stack">
@@ -874,30 +883,30 @@ function EscalaScreen({ batidasHoje }: { batidasHoje: Batida[] }) {
 
       <div className="ck-sec">
         <span>
-          RESUMO DO MÊS <Beta />
+          RESUMO DO MÊS, ATÉ ONTEM <Beta />
         </span>
       </div>
       <div className="ck-tiles">
         <div className="ck-tile">
           <small>Trabalhadas</small>
           <b className="ck-num" style={{ fontSize: 21 }}>
-            {RESUMO_MES.trabalhadas}
+            {duracao(mes.min)}
           </b>
-          <small>de {RESUMO_MES.previstas}</small>
+          <small>de {duracao(mes.previsto)} previstas</small>
         </div>
         <div className="ck-tile">
-          <small>Banco de horas</small>
-          <b className="ck-num ck-good" style={{ fontSize: 21 }}>
-            {RESUMO_MES.banco}
+          <small>Saldo</small>
+          <b className={`ck-num ${mes.saldo < 0 ? "ck-bad" : "ck-good"}`} style={{ fontSize: 21 }}>
+            {saldo(mes.saldo)}
           </b>
-          <small>saldo atual</small>
+          <small>a mais ou a menos</small>
         </div>
         <div className="ck-tile">
-          <small>Extras 50%</small>
+          <small>Dias</small>
           <b className="ck-num" style={{ fontSize: 21 }}>
-            {RESUMO_MES.extras50}
+            {mes.dias}
           </b>
-          <small>{RESUMO_MES.faltas} falta(s)</small>
+          <small>trabalhados</small>
         </div>
       </div>
 
@@ -924,12 +933,12 @@ function EscalaScreen({ batidasHoje }: { batidasHoje: Batida[] }) {
         {folha.map((l) => (
           <div key={l.data} className="ck-fp-row">
             <span>{l.data}</span>
-            <span className="ck-num">{l.obs ?? l.batidas.join(" · ")}</span>
-            <span className="ck-num">{l.horas}</span>
+            <span className="ck-num">{l.previsto ? l.batidas.join(" · ") : "Folga"}</span>
+            <span className="ck-num">{l.previsto ? duracao(l.min) : "—"}</span>
             <span
-              className={`ck-num ${l.saldo.startsWith("+") ? "ck-good" : l.saldo.startsWith("-") ? "ck-bad" : ""}`}
+              className={`ck-num ${!l.previsto ? "" : l.min < l.previsto ? "ck-bad" : "ck-good"}`}
             >
-              {l.saldo}
+              {l.previsto ? saldo(l.min - l.previsto) : "—"}
             </span>
           </div>
         ))}
@@ -962,11 +971,16 @@ function QrScreen({
   const { videoRef, err, on } = useCamera("environment", lendo);
 
   const registrar = (codigo: string) => {
+    if (!/^[a-z0-9-]{4,12}$/i.test(codigo.trim())) {
+      setToast("Este código não é de um veículo");
+      return false;
+    }
     const v = { veiculo: codigo.trim().toUpperCase(), hora: agora() };
     saveJSON(`ss-drv-veiculo:${todayKey()}`, v);
     setLendo(false);
     setToast(`Você está identificado no veículo ${v.veiculo}`);
     onSaved();
+    return true;
   };
 
   useEffect(() => {
@@ -983,10 +997,7 @@ function QrScreen({
       if (!videoRef.current) return;
       try {
         const codes = await det.detect(videoRef.current);
-        if (codes.length && codes[0]) {
-          clearInterval(timer);
-          registrar(codes[0].rawValue || DRIVER.id);
-        }
+        if (codes[0] && registrar(codes[0].rawValue)) clearInterval(timer);
       } catch {
         /* quadro ainda não disponível */
       }
@@ -1005,19 +1016,21 @@ function QrScreen({
           <strong>Você está no veículo {vinculo.veiculo}</strong>
           <small>Identificado às {vinculo.hora} · válido até o fim do dia</small>
         </section>
-        <section className="ck-card ck-pad">
-          <div className="ck-today">
-            <span className="ck-vi">
-              <Truck size={19} />
-            </span>
-            <div>
-              <strong>{DRIVER.veiculo.modelo}</strong>
-              <small>
-                Placa {DRIVER.veiculo.placa} · {DRIVER.id}
-              </small>
+        {vinculo.veiculo === DRIVER.id && (
+          <section className="ck-card ck-pad">
+            <div className="ck-today">
+              <span className="ck-vi">
+                <Truck size={19} />
+              </span>
+              <div>
+                <strong>{DRIVER.veiculo.modelo}</strong>
+                <small>
+                  Placa {DRIVER.veiculo.placa} · {DRIVER.id}
+                </small>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
         <button className="ck-btn ghost" onClick={() => setLendo(true)}>
           <QrCode size={17} /> Ler outro QR Code
         </button>
@@ -1039,7 +1052,7 @@ function QrScreen({
             <small className="ck-cam-hint">
               {temDetector
                 ? "Aponte a câmera para o QR Code fixado no para-brisa."
-                : "Este navegador não lê QR automaticamente — digite o código abaixo."}
+                : "Este aparelho não lê o QR Code sozinho. Digite o código abaixo."}
             </small>
           </>
         )}
@@ -1059,9 +1072,14 @@ function QrScreen({
             Simular leitura
           </button>
         </div>
+        {vinculo && (
+          <button className="ck-btn ghost sm" onClick={() => setLendo(false)}>
+            Cancelar
+          </button>
+        )}
       </section>
       <small className="ck-note">
-        <QrCode size={13} /> A leitura identifica você no veículo e libera o checklist do dia.
+        <QrCode size={13} /> A leitura identifica você no veículo até o fim do dia.
       </small>
     </div>
   );
@@ -1117,7 +1135,7 @@ function ConducaoScreen() {
         <Evolucao largura={84} />
       </section>
 
-      <section className="ck-card ck-kp">
+      <section className="ck-card ck-kp" style={{ gridTemplateColumns: "repeat(3, auto)" }}>
         {kpis.map(([l, v, u]) => (
           <div key={l}>
             <small>{l}</small>
@@ -1216,7 +1234,12 @@ function EventosScreen() {
       <div className="ck-sec">
         <span>MAIS RECENTES</span>
       </div>
-      <div className="ck-chips" role="group" aria-label="Tipo de evento">
+      <div
+        className="ck-chips"
+        role="group"
+        aria-label="Tipo de evento"
+        style={{ flexWrap: "wrap" }}
+      >
         <button className="ck-chip" aria-pressed={!tipo} onClick={() => setTipo(null)}>
           Todos
         </button>
@@ -1316,10 +1339,10 @@ function SelmaScreen({ onChat }: { onChat: () => void }) {
             Verde <b>{VIAGEM.faixas.verde}%</b>
           </span>
           <span>
-            Atenção <b>{VIAGEM.faixas.amarela}%</b>
+            Amarela <b>{VIAGEM.faixas.amarela}%</b>
           </span>
           <span>
-            Crítica <b>{VIAGEM.faixas.vermelha}%</b>
+            Vermelha <b>{VIAGEM.faixas.vermelha}%</b>
           </span>
         </div>
         <div className="ck-kp" style={{ padding: "12px 0 0" }}>

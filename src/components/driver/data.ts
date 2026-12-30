@@ -74,10 +74,19 @@ export function escalaSemana(): DiaEscala[] {
 export type LinhaPonto = {
   data: string; // "02/12 · Seg"
   batidas: string[]; // ["06:02", "12:00", "13:00", "15:24"]
-  horas: string; // "8h22"
-  saldo: string; // "+0h22" | "-0h10" | "—"
-  obs?: string;
+  min: number; // minutos trabalhados
+  previsto: number;
 };
+
+/** Entrada, início da pausa de 1 h e saída, em minutos: os mesmos turnos da escala. */
+const TURNO: [number, number | null, number] = [360, 720, 920];
+const TURNOS: Record<number, [number, number | null, number]> = {
+  3: [820, 1050, 1330],
+  6: [450, null, 720],
+};
+const hhmm = (m: number) => `${p(Math.floor(m / 60))}:${p(m % 60)}`;
+export const duracao = (m: number) => `${Math.floor(Math.abs(m) / 60)}h${p(Math.abs(m) % 60)}`;
+export const saldo = (m: number) => (m < 0 ? "-" : "+") + duracao(m);
 
 export function folhaDoMes(): LinhaPonto[] {
   const hoje = new Date();
@@ -85,33 +94,33 @@ export function folhaDoMes(): LinhaPonto[] {
   for (let dia = 1; dia < hoje.getDate(); dia++) {
     const d = new Date(hoje.getFullYear(), hoje.getMonth(), dia);
     const dow = d.getDay();
-    const rot = `${p(d.getDate())}/${p(d.getMonth() + 1)} · ${DOW[dow]}`;
+    const data = `${p(d.getDate())}/${p(d.getMonth() + 1)} · ${DOW[dow]}`;
     if (dow === 0) {
-      linhas.push({ data: rot, batidas: [], horas: "—", saldo: "—", obs: "Folga" });
+      linhas.push({ data, batidas: [], min: 0, previsto: 0 });
       continue;
     }
-    // variação determinística, só para o exemplo
-    const entradaMin = (dia * 7) % 9; // 06:00 a 06:08
-    const saidaMin = 20 + ((dia * 3) % 10); // 15:20 a 15:29
-    const trabalhadoMin = saidaMin - entradaMin; // jornada 8h + este resto (almoço 1h)
-    const saldoMin = trabalhadoMin - 20; // previsto: 8h20
+    const [e, pausa, s] = TURNOS[dow] ?? TURNO;
+    // variação fixa por dia, só para o exemplo
+    const entrada = e + ((dia * 7) % 9);
+    const saida = s + ((dia * 3) % 10);
+    const descanso = pausa == null ? 0 : 60;
     linhas.push({
-      data: rot,
-      batidas: [`06:${p(entradaMin)}`, "12:00", "13:00", `15:${p(saidaMin)}`],
-      horas: `8h${p(trabalhadoMin)}`,
-      saldo: saldoMin >= 0 ? `+0h${p(saldoMin)}` : `-0h${p(-saldoMin)}`,
+      data,
+      batidas: [entrada, ...(pausa == null ? [] : [pausa, pausa + 60]), saida].map(hhmm),
+      min: saida - entrada - descanso,
+      previsto: s - e - descanso,
     });
   }
   return linhas.reverse();
 }
 
-export const RESUMO_MES = {
-  previstas: "176h00",
-  trabalhadas: "162h40",
-  banco: "+6h20",
-  extras50: "4h10",
-  faltas: 0,
-};
+/** Soma da folha do mês, até ontem. */
+export function resumoMes() {
+  const dias = folhaDoMes().filter((l) => l.previsto);
+  const min = dias.reduce((n, l) => n + l.min, 0);
+  const previsto = dias.reduce((n, l) => n + l.previsto, 0);
+  return { min, previsto, saldo: min - previsto, dias: dias.length };
+}
 
 /* ---------------- checklist ---------------- */
 export type ChecklistItem = { id: string; label: string };
@@ -163,24 +172,24 @@ export const TIPOS_BATIDA = ["Entrada", "Pausa", "Retorno", "Saída"] as const;
 /* ---------------- Selma: feedback da viagem + ranking ---------------- */
 export const VIAGEM = {
   rota: "Campinas → São Paulo",
-  quando: "Hoje · saída 06:04",
-  km: 98,
-  duracao: "2h08",
+  quando: "Ontem · saída 06:20",
+  km: 107,
+  duracao: "2h26",
   nota: 82,
   kml: 2.6,
   metaKml: 2.8,
   faixas: { verde: 64, amarela: 24, vermelha: 12 },
   eventos: [
-    { t: "06:41", tipo: "Freada brusca", onde: "Rod. Anhanguera, km 74", sev: "warn" as const },
+    { t: "07:20", tipo: "Freada brusca", onde: "Rod. Anhanguera, km 74", sev: "warn" as const },
     {
-      t: "07:12",
+      t: "08:05",
       tipo: "Excesso de velocidade (84 km/h)",
       onde: "Rod. Bandeirantes, km 58",
       sev: "crit" as const,
     },
     {
-      t: "07:48",
-      tipo: "Marcha lenta prolongada (9 min)",
+      t: "08:46",
+      tipo: "Motor ligado parado (9 min)",
       onde: "Terminal Barra Funda",
       sev: "info" as const,
     },
@@ -222,7 +231,15 @@ export type Evento = {
 export const EVENTOS: Evento[] = [
   {
     ha: 1,
-    hora: "07:12",
+    hora: "08:46",
+    tipo: "marcha_lenta",
+    titulo: "Motor ligado parado (9 min)",
+    onde: "Terminal Barra Funda",
+    sev: "info",
+  },
+  {
+    ha: 1,
+    hora: "08:05",
     tipo: "velocidade",
     titulo: "Excesso de velocidade (84 km/h)",
     onde: "Rod. dos Bandeirantes, km 58",
@@ -230,19 +247,11 @@ export const EVENTOS: Evento[] = [
   },
   {
     ha: 1,
-    hora: "06:41",
+    hora: "07:20",
     tipo: "freada",
     titulo: "Freada brusca",
     onde: "Rod. Anhanguera, km 74",
     sev: "warn",
-  },
-  {
-    ha: 2,
-    hora: "14:48",
-    tipo: "marcha_lenta",
-    titulo: "Motor ligado parado (9 min)",
-    onde: "Terminal Barra Funda",
-    sev: "info",
   },
   {
     ha: 3,

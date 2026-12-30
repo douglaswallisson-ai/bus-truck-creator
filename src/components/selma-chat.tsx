@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Send, Trash2, X } from "lucide-react";
 import selma from "@/assets/selma-portrait.png";
-import { loadJSON, saveJSON } from "@/lib/auth";
+import { loadJSON, saveJSON, todayKey } from "@/lib/auth";
+import {
+  TIPOS_BATIDA,
+  duracao,
+  escalaSemana,
+  resumoMes,
+  saldo,
+  type Batida,
+} from "@/components/driver/data";
 
 /* Chat demonstrativo com a Selma: as respostas são simuladas no front,
  * com base nos dados de exemplo — sem conexão com IA ou backend real. */
@@ -39,7 +47,29 @@ const SUGESTOES: Record<Perfil, string[]> = {
   ],
 };
 
-type Regra = { chaves: string[]; resposta: string };
+type Regra = { chaves: string[]; resposta: string | (() => string) };
+
+/* Respostas do motorista tiradas dos mesmos dados das telas dele. */
+const amanha = () => {
+  const semana = escalaSemana();
+  const d = semana[semana.findIndex((x) => x.hoje) + 1];
+  if (!d) return "Amanhã começa uma nova semana. A escala aparece na aba Escala. 📅";
+  return `Amanhã, ${d.data}: ${d.folga ? "folga. Bom descanso!" : `${d.servico}, turno ${d.turno}.`} A semana toda está na aba Escala. 📅`;
+};
+const horasDoMes = () => {
+  const m = resumoMes();
+  return `Neste mês, até ontem, você trabalhou ${duracao(m.min)} de ${duracao(m.previsto)} previstas. Seu saldo é ${saldo(m.saldo)}. A folha completa está na aba Escala.`;
+};
+const ponto = () => {
+  const falta = TIPOS_BATIDA[loadJSON<Batida[]>(`ss-drv-ponto:${todayKey()}`, []).length];
+  return falta
+    ? `Pode sim! Falta registrar: ${falta}. Toque em Bater ponto no Início, centralize o rosto no círculo e tire a foto.`
+    : "Você já fez as quatro batidas de hoje. Jornada completa! ✅";
+};
+const checklist = () =>
+  loadJSON(`ss-drv-checklist:${todayKey()}`, null)
+    ? "Seu checklist de hoje já está feito. ✅"
+    : "O checklist de hoje ainda está pendente. São 13 itens e 1 foto do veículo. Faça antes de sair da garagem, combinado? 📋";
 
 const REGRAS: Record<Perfil, Regra[]> = {
   gestor: [
@@ -80,9 +110,9 @@ const REGRAS: Record<Perfil, Regra[]> = {
   ],
   motorista: [
     {
-      chaves: ["viagem", "como foi", "hoje", "feedback"],
+      chaves: ["viagem", "como foi", "feedback"],
       resposta:
-        "Sua viagem Campinas → São Paulo de hoje ficou com nota 82: 64% do tempo na faixa verde, 2 freadas bruscas e 1 excesso de velocidade na Bandeirantes. No geral, foi uma boa viagem! 👏",
+        "Sua viagem de ontem, Campinas → São Paulo, ficou com nota 82: 64% do tempo na faixa verde, 1 freada brusca e 1 excesso de velocidade na Bandeirantes. 👏",
     },
     {
       chaves: ["melhorar", "nota", "dica", "dirigir", "condução", "conducao"],
@@ -91,23 +121,19 @@ const REGRAS: Record<Perfil, Regra[]> = {
     },
     {
       chaves: ["escala", "amanhã", "amanha", "semana", "turno", "folga"],
-      resposta:
-        "Amanhã você está no fretamento Campinas → São Paulo, turno 06:00 – 15:20, com o Marcopolo Paradiso (FJK7D19). Sua folga é no domingo. A semana toda está na aba Escala. 📅",
+      resposta: amanha,
     },
     {
-      chaves: ["hora", "trabalhei", "banco", "folha", "saldo", "extra"],
-      resposta:
-        "No mês você já trabalhou 162h40 de 176h previstas, com banco de horas em +6h20 e 4h10 de extras a 50%. Nenhuma falta — tudo certinho! ✅",
+      chaves: ["horas", "trabalhei", "banco", "folha", "saldo", "extra"],
+      resposta: horasDoMes,
     },
     {
       chaves: ["ponto", "bater", "registrar", "entrada", "saída", "saida"],
-      resposta:
-        "Pode sim! É só tocar em Ponto na tela Início e usar o reconhecimento facial. Lembre de centralizar o rosto no círculo. O próximo registro seu é a Entrada.",
+      resposta: ponto,
     },
     {
       chaves: ["checklist", "foto", "vistoria", "caminhão", "caminhao"],
-      resposta:
-        "O checklist de hoje ainda está pendente. São 13 itens rapidinhos + 1 foto do veículo. Faça antes de sair da garagem, combinado? 📋",
+      resposta: checklist,
     },
     {
       chaves: ["ranking", "posição", "posicao", "colegas"],
@@ -136,7 +162,8 @@ const FALLBACK: Record<Perfil, string> = {
 function responder(perfil: Perfil, texto: string): string {
   const t = texto.toLowerCase();
   for (const r of REGRAS[perfil]) {
-    if (r.chaves.some((c) => t.includes(c))) return r.resposta;
+    if (r.chaves.some((c) => t.includes(c)))
+      return typeof r.resposta === "string" ? r.resposta : r.resposta();
   }
   return FALLBACK[perfil];
 }
