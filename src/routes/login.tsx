@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { casaDe, getUser, login, type User } from "@/lib/auth";
+import { ApiError } from "@/lib/api/http";
 import { entrar, esqueciSenha } from "@/lib/api/sessao";
 import { LOJA } from "@/lib/loja";
 import { Marca } from "@/components/marca";
@@ -62,16 +63,20 @@ function LoginPage() {
       qc.clear();
       void navigate({ to: casaDe(u) });
     } catch (err) {
-      setErro(
-        cpf ? `${texto(err)} O acesso do motorista pelo CPF ainda não foi liberado.` : texto(err),
-      );
+      // a plataforma procura só pelo usuário; há quem tenha o próprio e-mail como usuário
+      const dica = cpf
+        ? " O acesso do motorista pelo CPF ainda não foi liberado."
+        : quem.includes("@") && err instanceof ApiError && err.status === 401
+          ? " Entre com o seu usuário do sistema, que pode ser diferente do e-mail."
+          : "";
+      setErro(texto(err) + dica);
       setBusy(false);
     }
   };
   const recuperar = async () => {
     setErro("");
     if (!/^[^@\s]+@[^@\s]+$/.test(quem.trim())) {
-      setNota("Escreva seu e-mail no primeiro campo e toque de novo.");
+      setNota("Escreva seu e-mail no campo Usuário e toque de novo.");
       return;
     }
     try {
@@ -101,7 +106,7 @@ function LoginPage() {
         <form className="en-form" onSubmit={(e) => void enviar(e)}>
           <h1>Acesse sua operação</h1>
           <label className="en-campo">
-            <span>{LOJA ? "Usuário ou e-mail" : "CPF, usuário ou e-mail"}</span>
+            <span>Usuário</span>
             <span className="en-in">
               <input
                 value={quem}
@@ -130,6 +135,9 @@ function LoginPage() {
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
                 autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
               />
               <button
                 type="button"
