@@ -43,7 +43,6 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
   - Linhas 1–146: base Tailwind/shadcn + tokens da marca. Não mexer sem necessidade.
   - Daqui para baixo: estilos do app, com prefixo `ck-`; `.ab` e `.kp` são a abertura e o cartão de indicador.
 - `src/routes/__root.tsx`: cabeçalho da página. `public/app.webmanifest` e `public/icone-*.png` fazem o site abrir como app na tela inicial do celular.
-- `public/prototipo/app-gestor.html`: protótipo HTML do visual antigo, servido em `/prototipo/app-gestor.html`.
 - `src/components/marca.tsx`: a marca (esfera com o anel). `src/components/partes.tsx`: peças comuns.
 - `src/assets/`: logo, Selma (`selma-portrait.png` e versões 3D) e imagens de material comercial.
 

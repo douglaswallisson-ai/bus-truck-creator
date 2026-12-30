@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "build:loja": "vite build --mode loja && node -e \"fs.rmSync('dist/client/prototipo',{recursive:true,force:true})\"",
+    "build:loja": "vite build --mode loja",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
