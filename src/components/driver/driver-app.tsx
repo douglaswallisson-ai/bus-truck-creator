@@ -64,6 +64,7 @@ function useCamera(facing: "user" | "environment", active: boolean) {
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (!active) return;
+    setErr(null);
     let stream: MediaStream | null = null;
     let cancel = false;
     (async () => {
@@ -191,7 +192,7 @@ export function DriverApp({ view = "home" }: { view?: View }) {
     ponto: {
       node: <PontoScreen batidas={batidas} onSaved={refresh} setToast={setToast} />,
       title: "Ponto digital",
-      sub: "Registro com reconhecimento facial",
+      sub: "Demonstração: não vale como registro oficial",
     },
     escala: {
       node: <EscalaScreen batidasHoje={batidas} />,
@@ -402,6 +403,33 @@ function HomeScreen({
         </span>
       </div>
 
+      <section className="ck-card ck-pad">
+        <div className="ck-sec" style={{ marginTop: 0 }}>
+          <span>
+            SEU PONTO DE HOJE <Beta />
+          </span>
+          <Link to="/motorista/escala">folha de ponto</Link>
+        </div>
+        <div className="ck-today">
+          <span className="ck-vi">
+            <Clock size={19} />
+          </span>
+          <div>
+            <strong>{proxima ? `Falta registrar: ${proxima}` : "Jornada completa"}</strong>
+            <small>
+              {batidas.length
+                ? batidas.map((b) => `${b.tipo} ${b.hora}`).join(" · ")
+                : "Nenhuma batida hoje"}
+            </small>
+          </div>
+        </div>
+        {proxima && (
+          <Link to="/motorista/ponto" className="ck-btn" style={{ marginTop: 12, width: "100%" }}>
+            <ScanFace size={17} /> Bater ponto
+          </Link>
+        )}
+      </section>
+
       {hoje && (
         <section className="ck-card ck-pad">
           <div className="ck-sec" style={{ marginTop: 0 }}>
@@ -421,16 +449,7 @@ function HomeScreen({
         </section>
       )}
 
-      <div className="ck-tiles">
-        <Link to="/motorista/ponto" className="ck-tile">
-          <small>
-            <Clock size={13} /> Ponto <Beta />
-          </small>
-          <b className={batidas.length >= 4 ? "ck-good" : ""} style={{ fontSize: 17 }}>
-            {batidas.length >= 4 ? "Completo" : (proxima ?? "Completo")}
-          </b>
-          <small>{batidas.length} de 4 batidas</small>
-        </Link>
+      <div className="ck-tiles" style={{ gridTemplateColumns: "1fr 1fr" }}>
         <Link to="/motorista/checklist" className="ck-tile">
           <small>
             <ClipboardCheck size={13} /> Checklist <Beta />
@@ -717,6 +736,11 @@ function PontoScreen({
 }) {
   const [fase, setFase] = useState<"idle" | "cam" | "check" | "ok">("idle");
   const { videoRef, err, on } = useCamera("user", fase === "cam" || fase === "check");
+  const [, setRelogio] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setRelogio((n) => n + 1), 10_000);
+    return () => clearInterval(t);
+  }, []);
   const completo = batidas.length >= TIPOS_BATIDA.length;
   const proxima = TIPOS_BATIDA[Math.min(batidas.length, TIPOS_BATIDA.length - 1)];
 
@@ -747,7 +771,7 @@ function PontoScreen({
           </small>
           {!completo && (
             <button className="ck-btn" onClick={() => setFase("cam")}>
-              <Camera size={17} /> Bater ponto com a face
+              <Camera size={17} /> Bater ponto
             </button>
           )}
         </section>
@@ -756,7 +780,12 @@ function PontoScreen({
       {(fase === "cam" || fase === "check" || fase === "ok") && (
         <section className="ck-card ck-pad ck-camwrap">
           {err ? (
-            <p className="ck-empty">{err}</p>
+            <>
+              <p className="ck-empty">{err}</p>
+              <button className="ck-btn ghost sm" onClick={() => setFase("idle")}>
+                Voltar
+              </button>
+            </>
           ) : (
             <>
               <div
@@ -771,8 +800,8 @@ function PontoScreen({
               </div>
               <small className="ck-cam-hint">
                 {fase === "cam" && "Centralize o rosto no círculo e toque em registrar."}
-                {fase === "check" && "Verificando rosto…"}
-                {fase === "ok" && "Reconhecido! Registro salvo."}
+                {fase === "check" && "Registrando…"}
+                {fase === "ok" && "Registro salvo neste aparelho."}
               </small>
               {fase === "cam" && (
                 <div className="ck-two">
@@ -804,7 +833,7 @@ function PontoScreen({
             {b.foto ? <img src={b.foto} alt="" /> : <span className="ck-av">{b.tipo[0]}</span>}
             <div>
               <strong>{b.tipo}</strong>
-              <small>Reconhecimento facial</small>
+              <small>Registro com foto</small>
             </div>
             <b className="ck-num">{b.hora}</b>
           </div>
