@@ -12,6 +12,7 @@ import {
   ImagePlus,
   LogOut,
   MessageSquare,
+  Navigation,
   QrCode,
   ScanFace,
   Trash2,
@@ -345,6 +346,30 @@ export function DriverApp({ view = "home" }: { view?: View }) {
   );
 }
 
+/** O serviço do dia: com rota, o cartão inteiro abre o mapa dela. */
+function AbrirRota({
+  rota,
+  className,
+  children,
+}: {
+  rota: string | undefined;
+  className: string;
+  children: ReactNode;
+}) {
+  return rota ? (
+    <Link to="/motorista/rota" search={{ id: rota }} className={className}>
+      {children}
+    </Link>
+  ) : (
+    <div className={className}>{children}</div>
+  );
+}
+const VerRota = () => (
+  <span className="rt-abrir">
+    <Navigation size={14} /> Abrir rota <Beta />
+  </span>
+);
+
 /* ------------------------------------------------------------------ */
 /* Início                                                              */
 /* ------------------------------------------------------------------ */
@@ -383,15 +408,16 @@ function HomeScreen({
             <span>SUA ESCALA DE HOJE</span>
             <Link to="/motorista/escala">ver semana</Link>
           </div>
-          <div className="ck-today">
+          <AbrirRota rota={hoje.rota} className="ck-today">
             <span className="ck-vi">
               <CalendarDays size={19} />
             </span>
             <div>
               <strong>{hoje.folga ? "Folga" : hoje.servico}</strong>
               <small>{hoje.folga ? "Aproveite o descanso" : `Turno ${hoje.turno}`}</small>
+              {hoje.rota && <VerRota />}
             </div>
-          </div>
+          </AbrirRota>
         </section>
       )}
 
@@ -802,8 +828,9 @@ function EscalaScreen({ batidasHoje }: { batidasHoje: Batida[] }) {
       </div>
       <section className="ck-week">
         {semana.map((d) => (
-          <div
+          <AbrirRota
             key={d.data}
+            rota={d.rota}
             className={`ck-card ck-day ${d.hoje ? "hoje" : ""} ${d.folga ? "folga" : ""}`}
           >
             <small className="ck-day-l">
@@ -811,7 +838,8 @@ function EscalaScreen({ batidasHoje }: { batidasHoje: Batida[] }) {
             </small>
             <strong>{d.folga ? "Folga" : d.servico}</strong>
             {!d.folga && <small className="ck-num">{d.turno}</small>}
-          </div>
+            {d.rota && <VerRota />}
+          </AbrirRota>
         ))}
       </section>
 

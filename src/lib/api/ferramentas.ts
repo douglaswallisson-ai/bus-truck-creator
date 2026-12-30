@@ -60,7 +60,14 @@ const lista = <T extends z.ZodTypeAny>(item: T) => z.object({ items: z.array(ite
 
 const junta = (...p: (string | null | undefined | false)[]) => p.filter(Boolean).join(" · ");
 const reais = (v: number | null | undefined) =>
-  v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v == null
+    ? "—"
+    : v.toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+        // Valor alto sem centavos, para caber no celular.
+        ...(Math.abs(v) >= 100_000 ? { maximumFractionDigits: 0 } : {}),
+      });
 const conta = (n: number, um: string, varios: string) => `${n1(n, 0)} ${n === 1 ? um : varios}`;
 const horas = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
 
@@ -352,7 +359,11 @@ const hardware = ferramenta({
     d.items.map((h) => ({
       id: h.id,
       t: h.vehicle ? nomeVeiculo(h.vehicle) : "Sem veículo",
-      s: junta(h.model, h.identifier, `último sinal ${hora(h.last_communication_at)}`),
+      s: junta(
+        h.model,
+        h.identifier,
+        h.last_communication_at && `último sinal ${hora(h.last_communication_at)}`,
+      ),
       tag: h.communication,
       veiculo: h.vehicle?.id ?? null,
     })),
@@ -744,7 +755,7 @@ const manutencao = ferramenta({
       tag: v.items[0]?.situation,
       veiculo: v.vehicle.id ?? null,
     })),
-  vazio: "Nenhum veículo pede manutenção agora.",
+  vazio: "Nenhum serviço vencido ou vencendo. Alertas do motor ficam em Sinais do motor.",
 });
 const sinaisMotor = ferramenta({
   slug: "manutencao.sinais-motor",

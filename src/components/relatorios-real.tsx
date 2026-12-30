@@ -379,7 +379,9 @@ export function Relatorios({ g, voltar }: { g: string; voltar: () => void }) {
             </section>
           ))}
           {grupos.length === 0 && (
-            <p className="ck-empty">Seu usuário não tem relatórios liberados neste cliente.</p>
+            <p className="ck-empty">
+              A plataforma ainda não tem relatórios ativados para o seu usuário.
+            </p>
           )}
         </Estado>
       )}

@@ -25,6 +25,7 @@ import { Route as MotoristaEscalaRouteImport } from './routes/motorista.escala'
 import { Route as MotoristaEventosRouteImport } from './routes/motorista.eventos'
 import { Route as MotoristaPontoRouteImport } from './routes/motorista.ponto'
 import { Route as MotoristaQrRouteImport } from './routes/motorista.qr'
+import { Route as MotoristaRotaRouteImport } from './routes/motorista.rota'
 import { Route as MotoristaSelmaRouteImport } from './routes/motorista.selma'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 
@@ -108,6 +109,11 @@ const MotoristaQrRoute = MotoristaQrRouteImport.update({
   path: '/motorista/qr',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MotoristaRotaRoute = MotoristaRotaRouteImport.update({
+  id: '/motorista/rota',
+  path: '/motorista/rota',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MotoristaSelmaRoute = MotoristaSelmaRouteImport.update({
   id: '/motorista/selma',
   path: '/motorista/selma',
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/motorista/eventos': typeof MotoristaEventosRoute
   '/motorista/ponto': typeof MotoristaPontoRoute
   '/motorista/qr': typeof MotoristaQrRoute
+  '/motorista/rota': typeof MotoristaRotaRoute
   '/motorista/selma': typeof MotoristaSelmaRoute
   '/motorista/': typeof MotoristaIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/motorista/eventos': typeof MotoristaEventosRoute
   '/motorista/ponto': typeof MotoristaPontoRoute
   '/motorista/qr': typeof MotoristaQrRoute
+  '/motorista/rota': typeof MotoristaRotaRoute
   '/motorista/selma': typeof MotoristaSelmaRoute
   '/motorista': typeof MotoristaIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/motorista/eventos': typeof MotoristaEventosRoute
   '/motorista/ponto': typeof MotoristaPontoRoute
   '/motorista/qr': typeof MotoristaQrRoute
+  '/motorista/rota': typeof MotoristaRotaRoute
   '/motorista/selma': typeof MotoristaSelmaRoute
   '/motorista/': typeof MotoristaIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/motorista/eventos'
     | '/motorista/ponto'
     | '/motorista/qr'
+    | '/motorista/rota'
     | '/motorista/selma'
     | '/motorista/'
     | '/api/v1/$'
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/motorista/eventos'
     | '/motorista/ponto'
     | '/motorista/qr'
+    | '/motorista/rota'
     | '/motorista/selma'
     | '/motorista'
     | '/api/v1/$'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '/motorista/eventos'
     | '/motorista/ponto'
     | '/motorista/qr'
+    | '/motorista/rota'
     | '/motorista/selma'
     | '/motorista/'
     | '/api/v1/$'
@@ -259,6 +271,7 @@ export interface RootRouteChildren {
   MotoristaEventosRoute: typeof MotoristaEventosRoute
   MotoristaPontoRoute: typeof MotoristaPontoRoute
   MotoristaQrRoute: typeof MotoristaQrRoute
+  MotoristaRotaRoute: typeof MotoristaRotaRoute
   MotoristaSelmaRoute: typeof MotoristaSelmaRoute
   MotoristaIndexRoute: typeof MotoristaIndexRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
@@ -378,6 +391,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MotoristaQrRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/motorista/rota': {
+      id: '/motorista/rota'
+      path: '/motorista/rota'
+      fullPath: '/motorista/rota'
+      preLoaderRoute: typeof MotoristaRotaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/motorista/selma': {
       id: '/motorista/selma'
       path: '/motorista/selma'
@@ -411,6 +431,7 @@ const rootRouteChildren: RootRouteChildren = {
   MotoristaEventosRoute: MotoristaEventosRoute,
   MotoristaPontoRoute: MotoristaPontoRoute,
   MotoristaQrRoute: MotoristaQrRoute,
+  MotoristaRotaRoute: MotoristaRotaRoute,
   MotoristaSelmaRoute: MotoristaSelmaRoute,
   MotoristaIndexRoute: MotoristaIndexRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,

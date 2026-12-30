@@ -38,6 +38,7 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
   - `src/components/gestor-real.tsx`: abas do gestor.
 - Versão das lojas: `src/lib/loja.ts` (`LOJA`, `API`) e `capacitor.config.ts`. Sem demonstração, sem Beta e sem o repasse: o celular fala direto com a plataforma. O que mudar no repasse (barra das listas em `src/lib/api/listas.ts`) vale para os dois.
 - Motorista (só demonstração): `src/components/driver/`, com os dados de exemplo em `data.ts`. Rotas em `src/routes/motorista.*`.
+  - `rota.tsx` (`/motorista/rota?id=`): mapa, manobras, pontos e rotograma (Beta). Trajetos de exemplo em `rotas.ts`; longe da rota, a viagem é simulada.
 - `src/styles.css`:
   - Linhas 1–146: base Tailwind/shadcn + tokens da marca. Não mexer sem necessidade.
   - Daqui para baixo: estilos do app, com prefixo `ck-`; `.ab` e `.kp` são a abertura e o cartão de indicador.
@@ -55,8 +56,9 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
 ## Identidade visual (tokens `--ck-*`, bloco `data-mode="light"`)
 - **Cantos** de 4 px em tudo (`--ck-r`), menos fotos, pinos e pontos. **Fonte** do próprio aparelho.
 - **Fundo** `#ebedef`, cartões brancos com borda `#d8dbe0` e sombra curta, texto `#3c4b64`.
-- **Menu e barra inferior** `#3c4b64`; item ativo com verde translúcido e faixa verde.
-- **Ação:** botão verde `#78c052` (`--ck-pri`), link e ícone `#5a9c3a` (`--ck-cyan`, nome antigo).
+- **Menu e barra inferior** `#3c4b64`; item ativo em verde escuro sólido, com letra branca.
+- **Ação:** botão, link e item ativo em verde escuro `#478229` (`--ck-pri` e `--ck-cyan`, nome antigo). O verde claro `#78c052` (`--ck-hl`) só em número sobre fundo escuro.
+- **Ícone de menu e cartão** (`.ck-vi`): grafite sobre cinza neutro, sem fundo verde.
 - **Situação no mapa** (`--st-*`): movimento `#2f9e44`, ligado parado `#e0a526`, desligado `#7b8794`, sem sinal `#111827`.
 - **Severidade:** crítico `#c0392b`, atenção `#b5590c`.
 - Letra mínima de 12 px (menos a placa e os selos).

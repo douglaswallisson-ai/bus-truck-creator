@@ -14,6 +14,7 @@ export type DiaEscala = {
   data: string; // "09/12"
   turno: string; // "06:00 – 15:20"
   servico: string; // linha/rota
+  rota?: string; // chave em rotas.ts
   folga?: boolean;
   hoje?: boolean;
 };
@@ -26,11 +27,31 @@ export function escalaSemana(): DiaEscala[] {
   const seg = new Date(hoje);
   seg.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7)); // segunda desta semana
   const modelos = [
-    { turno: "06:00 – 15:20", servico: "Fretamento · Campinas → São Paulo" },
-    { turno: "06:00 – 15:20", servico: "Fretamento · Campinas → São Paulo" },
-    { turno: "13:40 – 22:10", servico: "Fretamento · Jundiaí → Campinas" },
-    { turno: "06:00 – 15:20", servico: "Fretamento · Campinas → São Paulo" },
-    { turno: "06:00 – 15:20", servico: "Fretamento · Campinas → São Paulo" },
+    {
+      turno: "06:00 – 15:20",
+      servico: "Fretamento · Campinas → São Paulo",
+      rota: "campinas-sao-paulo",
+    },
+    {
+      turno: "06:00 – 15:20",
+      servico: "Fretamento · Campinas → São Paulo",
+      rota: "campinas-sao-paulo",
+    },
+    {
+      turno: "13:40 – 22:10",
+      servico: "Fretamento · Jundiaí → Campinas",
+      rota: "jundiai-campinas",
+    },
+    {
+      turno: "06:00 – 15:20",
+      servico: "Fretamento · Campinas → São Paulo",
+      rota: "campinas-sao-paulo",
+    },
+    {
+      turno: "06:00 – 15:20",
+      servico: "Fretamento · Campinas → São Paulo",
+      rota: "campinas-sao-paulo",
+    },
     { turno: "07:30 – 12:00", servico: "Reserva na garagem" },
     { turno: "", servico: "Folga", folga: true },
   ];
@@ -42,6 +63,7 @@ export function escalaSemana(): DiaEscala[] {
       data: `${p(d.getDate())}/${p(d.getMonth() + 1)}`,
       turno: m.turno,
       servico: m.servico,
+      ...(m.rota ? { rota: m.rota } : {}),
       ...(m.folga ? { folga: true } : {}),
       ...(d.toDateString() === hoje.toDateString() ? { hoje: true } : {}),
     };
