@@ -517,7 +517,7 @@ export const FERRAMENTAS: Record<string, Record<string, Ferramenta>> = {
       linhas: [
         ["Fretamento VTR", "640", "96%", "dentro da meta"],
         ["Carga FERTRAN", "380", "93%", "atenção"],
-        ["Urbano Fênix", "1.390", "95%", "dentro da meta"],
+        ["Urbano Modelo", "1.390", "95%", "dentro da meta"],
       ],
     },
   },
@@ -618,7 +618,7 @@ export const FERRAMENTAS: Record<string, Record<string, Ferramenta>> = {
       linhas: [
         ["Carga FERTRAN", "carga", "48", "Douglas Morais"],
         ["Fretamento VTR", "fretamento", "36", "Douglas Morais"],
-        ["Urbano Fênix", "urbano", "40", "Operação Centro"],
+        ["Urbano Modelo", "urbano", "40", "Operação Centro"],
         ["Apoio", "misto", "4", "Operação"],
       ],
     },
@@ -765,7 +765,7 @@ export const FERRAMENTAS: Record<string, Record<string, Ferramenta>> = {
       linhas: [
         ["Carga FERTRAN", "68 t", "920 g/km", "estável"],
         ["Fretamento VTR", "41 t", "710 g/km", "caindo"],
-        ["Urbano Fênix", "33 t", "640 g/km", "caindo"],
+        ["Urbano Modelo", "33 t", "640 g/km", "caindo"],
       ],
       nota: "Estimativa pelo consumo de diesel (fator 2,68 kg CO₂ por litro).",
     },

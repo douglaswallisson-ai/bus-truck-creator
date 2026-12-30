@@ -84,6 +84,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Inteligência que move sua frota." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      // adicionado à tela inicial do celular, abre como app
+      { name: "theme-color", content: "#3c4b64" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "SS Telemática" },
     ],
     links: [
       {
@@ -91,6 +95,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "manifest", href: "/app.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icone-iphone.png" },
     ],
   }),
   shellComponent: RootShell,
