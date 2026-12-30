@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import selma from "@/assets/selma-portrait.png";
+import { Marca } from "@/components/marca";
 import { getUser, loadJSON, logout, saveJSON, todayKey } from "@/lib/auth";
 import { Beta } from "@/components/beta";
 import { SelmaChat } from "@/components/selma-chat";
@@ -215,10 +216,7 @@ export function DriverApp({ view = "home" }: { view?: View }) {
     <div className="cockpit ck-driver" data-mode={mode}>
       <aside className="ck-side" aria-label="Menu principal">
         <Link to="/motorista" className="ck-brand">
-          <i>
-            <span>SS</span>
-          </i>
-          SS<em>Telemática</em>
+          <Marca />
         </Link>
         <nav>
           {nav.map((n) => (
@@ -268,10 +266,7 @@ export function DriverApp({ view = "home" }: { view?: View }) {
       <div className="ck-main">
         <header className="ck-head">
           <Link to="/motorista" className="ck-brand ck-mobile">
-            <i>
-              <span>SS</span>
-            </i>
-            SS<em>Telemática</em>
+            <Marca />
           </Link>
           <div className="ck-title">
             <h1>

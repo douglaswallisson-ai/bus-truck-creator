@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import selma from "@/assets/selma-portrait.png";
+import { Marca } from "@/components/marca";
 import { monogram } from "@/lib/clients";
 
 /* Moldura do app do gestor (menu, topo, barra de baixo e painel), igual na demonstração e com dados reais. */
@@ -201,10 +202,7 @@ export function GestorShell({
       <div className="cockpit" data-mode="light">
         <aside className="ck-side" aria-label="Menu principal">
           <Link to="/" className="ck-brand">
-            <i>
-              <span>SS</span>
-            </i>
-            SS<em>Telemática</em>
+            <Marca />
           </Link>
           {ClientBtn}
           <nav>
@@ -253,10 +251,7 @@ export function GestorShell({
               </div>
             ) : (
               <Link to="/" className="ck-brand ck-mobile">
-                <i>
-                  <span>SS</span>
-                </i>
-                SS<em>Telemática</em>
+                <Marca />
               </Link>
             )}
             <div className="ck-title">

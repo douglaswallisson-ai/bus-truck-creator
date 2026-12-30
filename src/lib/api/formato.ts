@@ -28,17 +28,17 @@ export const hora = (iso?: string | null) =>
       ? iso.slice(11, 16)
       : `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`;
 const TOM: Record<string, string> = {
-  good: "var(--ck-green)",
+  good: "var(--st-mov)",
   info: "var(--ck-cyan)",
   warn: "var(--ck-maint)",
   bad: "var(--ck-crit)",
   neutral: "var(--ck-mut)",
-  green: "#5a9c3a",
-  green_light: "#8cc96a",
-  green_dark: "#3c7328",
-  orange: "var(--ck-maint)",
-  gray: "#9aa7b8",
-  yellow: "var(--ck-warn)",
+  green: "#2f9e44",
+  green_light: "#9ad6a0",
+  green_dark: "#1e7a38",
+  orange: "#f0a868",
+  gray: "#cbd2d9",
+  yellow: "#e0a526",
   red: "var(--ck-crit)",
 };
 export const tom = (t: string) => TOM[t] ?? "var(--ck-mut)";

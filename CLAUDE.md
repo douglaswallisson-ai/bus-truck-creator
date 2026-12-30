@@ -4,8 +4,7 @@ Leia também o `AGENTS.md` (regras do Lovable).
 
 ## O que é este projeto
 App de telemetria para o **gestor de frota** da SS Telemática (ônibus de fretamento, ônibus urbano e caminhões de carga).
-O projeto nasceu no Lovable como telas web. Depois foi redesenhado como app mobile-first no **modelo "Cockpit"**, escolhido pelo Douglas entre 3 propostas.
-O Cockpit é inspirado no painel de instrumentos do caminhão e tem **tema claro e escuro**.
+O projeto nasceu no Lovable como telas web e virou app mobile-first. Desde 30/12/2026 usa o **visual do sistema web** (`src/styles/index.css` do `ss-fleet-dash`), escolhido pelo Douglas, só no **tema claro**. O prefixo `ck-` vem do modelo anterior, "Cockpit".
 
 Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react. Deploy pelo Lovable (Cloudflare/nitro).
 
@@ -41,36 +40,25 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
 - Motorista (só demonstração): `src/components/driver/`, com os dados de exemplo em `data.ts`. Rotas em `src/routes/motorista.*`.
 - `src/styles.css`:
   - Linhas 1–146: base Tailwind/shadcn + tokens da marca. Não mexer sem necessidade.
-  - Daqui para baixo: estilos do Cockpit, todos com prefixo `ck-`.
-- `src/routes/__root.tsx`: fontes Inter (texto) e Barlow Semi Condensed (números).
-- `public/prototipo/app-gestor.html`: protótipo HTML estático do Cockpit (referência visual), servido em `/prototipo/app-gestor.html`.
+  - Daqui para baixo: estilos do app, com prefixo `ck-`; `.ab` e `.kp` são a abertura e o cartão de indicador.
+- `src/routes/__root.tsx`: fonte Inter.
+- `public/prototipo/app-gestor.html`: protótipo HTML do visual antigo, servido em `/prototipo/app-gestor.html`.
+- `src/components/marca.tsx`: a marca (esfera com o anel). `src/components/partes.tsx`: peças comuns.
 - `src/assets/`: logo, Selma (`selma-portrait.png` e versões 3D) e imagens de material comercial.
 
 ## Layout
 - **Celular (< 960px):**
-  - Cabeçalho com a marca, o botão de tema (sol/lua) e o sino de alertas.
-  - Barra inferior fixa com Início, Mapa, **Selma** (foto, no centro), Frota e Condução.
+  - Cabeçalho com a marca ou o cliente, o sino de alertas e Sair.
+  - Barra inferior fixa com Início, Mapa, **Selma** (foto, no centro), Frota e Mais.
 - **Computador (≥ 960px):** menu lateral e conteúdo em duas colunas (`.ck-cols`). O mapa ocupa a altura toda, com o painel do veículo flutuando.
-- **Tema:**
-  - Atributo `data-mode="dark|light"` no `.cockpit`, salvo em `localStorage('ss-mode')`.
-  - Na primeira visita segue `prefers-color-scheme`.
-  - O `<html>` recebe `data-ck-mode` para pintar o fundo.
 
-## Identidade visual (tokens `--ck-*`)
-- **Marca:** azul `#2651A6`, navy `#20448C`, ciano `#32A9D9`, verde `#7FBF50`.
-- **Status:** crítico `#d24b4b`, manutenção `#e0782a`.
-- **Escuro (padrão):**
-  - Fundo `#0c1627`.
-  - Cards `#132339` / `#1a2d48`.
-  - Linhas `#22385a`.
-  - Texto `#eaf1fb`, secundário `#8fa1bc`.
-- **Claro:**
-  - Fundo `#eef2f8`.
-  - Cards `#ffffff` / `#e1e8f1`.
-  - Linhas `#d9e1ec`.
-  - Texto `#14233b`, secundário `#66758d`.
-- **Números grandes:** classe `.ck-num` (Barlow Semi Condensed, `tabular-nums`).
-- **Cores de status:** em movimento = verde, parado = ciano, offline = cinza (`--ck-mut`), manutenção = laranja. Evento crítico = vermelho.
+## Identidade visual (tokens `--ck-*`, bloco `data-mode="light"`)
+- **Marca:** navy `#20448C`, azul de ação `#2651A6` (`--ck-cyan`, nome antigo), verde `#7FBF50` (`--ck-hl`), só no item ativo do menu e no destaque.
+- **Fundo** `#dde5ea`, cartões brancos com sombra leve, menu e barra inferior grafite `#33475b`.
+- **Situação no mapa** (`--st-*`): movimento `#2f9e44`, ligado parado `#e0a526`, desligado `#7b8794`, sem sinal `#111827`.
+- **Severidade:** crítico `#c0392b`, atenção `#b5590c`.
+- Texto e ícone sobre o verde são escuros: branco sobre `#7FBF50` não tem contraste.
+- Letra mínima de 12 px (menos a placa e os selos).
 
 ## Comandos
 ```bash
@@ -85,5 +73,5 @@ npx prettier --write src/components/telemetry.tsx
 ## Próximos passos sugeridos
 1. Ligar o app do motorista: as telas usam dados de exemplo até o backend ter login por CPF e consultas só com os dados do próprio motorista.
 2. Agrupar os pinos do mapa em frotas grandes.
-3. Telas de perfil e configurações (com a escolha de tema) e notificações push.
+3. Telas de perfil e configurações e notificações push.
 4. Lojas: ícone em alta e teste em aparelho (Capacitor já configurado, `appId` definido).

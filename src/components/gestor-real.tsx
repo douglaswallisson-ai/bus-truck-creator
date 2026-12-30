@@ -10,6 +10,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   Bus,
   Check,
+  CircleParking,
+  Gauge,
+  WifiOff,
+  Wrench,
   ChevronLeft,
   ChevronRight,
   Mail,
@@ -27,7 +31,7 @@ import { sair } from "@/lib/api/sessao";
 import type { Bands, FleetVehicle, Position, SafetyEvent, VehicleRef } from "@/lib/api/schemas";
 import { LiveMap } from "@/components/live-map";
 import { Ferramentas, Plano } from "@/components/ferramentas-real";
-import { Estado, Mais, Num } from "@/components/partes";
+import { Abertura, Estado, Kpi, Mais, Num } from "@/components/partes";
 import { SelmaReal } from "@/components/selma-real";
 import { GestorShell, Panel, Portal, semi } from "@/components/gestor-shell";
 
@@ -37,10 +41,10 @@ import { GestorShell, Panel, Portal, semi } from "@/components/gestor-shell";
 /* Estado do veículo no mapa: a mesma classificação do front web (features/positions/derive.ts). */
 type Estado = "moving" | "idleOn" | "stopped" | "noSignal";
 const ESTADO: Record<Estado, { l: string; c: string; t: string }> = {
-  moving: { l: "Em movimento", c: "var(--ck-green)", t: "" },
-  idleOn: { l: "Parado ligado", c: "var(--ck-maint)", t: "L" },
-  stopped: { l: "Desligado", c: "var(--ck-cyan)", t: "P" },
-  noSignal: { l: "Sem sinal", c: "var(--ck-mut)", t: "–" },
+  moving: { l: "Em movimento", c: "var(--st-mov)", t: "" },
+  idleOn: { l: "Parado ligado", c: "var(--st-lig)", t: "L" },
+  stopped: { l: "Desligado", c: "var(--st-des)", t: "P" },
+  noSignal: { l: "Sem sinal", c: "var(--st-sem)", t: "–" },
 };
 const estado = (p: Position): Estado =>
   p.sem_sinal
@@ -178,36 +182,62 @@ function Inicio({ g, abrir, user, verAlertas }: Tela & { user: User; verAlertas:
   return (
     <div className="ck-cols">
       <div className="ck-col">
-        <div className="ck-greet">
-          <span>
-            {h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"},{" "}
-            <b>{user.name.split(" ")[0]}</b> · {user.clientName}
-          </span>
-        </div>
+        <Abertura
+          ola={
+            <>
+              {h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"}, {user.name.split(" ")[0]}
+              {user.clientName ? ` · ${user.clientName}` : ""}
+            </>
+          }
+          itens={[
+            { v: valor(frota, n1(f?.km_per_liter?.value, 2)), l: "km/L em 30 dias" },
+            {
+              v: valor(nota, n1(nota.data?.overall_score)),
+              l: `nota da frota${nota.data ? ` em ${nota.data.period_days} dias` : ""}`,
+            },
+            {
+              v: valor(faixas, n1(faixas.data?.bands.desirable_pct)),
+              l: "% do tempo em faixa desejável",
+            },
+          ]}
+        >
+          <b>{valor(frota, n1(f?.on_route, 0))}</b> de {valor(frota, n1(f?.total, 0))} veículos em
+          rota.
+        </Abertura>
         <Estado q={frota}>
-          <Medidor
-            pct={f && f.total > 0 && f.on_route != null ? (f.on_route / f.total) * 100 : null}
-            valor={n1(f?.on_route, 0)}
-            legenda={`de ${n1(f?.total, 0)} veículos em rota`}
-          />
-          <div className="ck-tiles">
-            {(
-              [
-                ["stopped", "Parados", f?.stopped, "var(--ck-cyan)"],
-                ["maintenance", "Manutenção", f?.maintenance, "var(--ck-maint)"],
-                ["no_signal", "Sem sinal", f?.no_signal, "var(--ck-mut)"],
-              ] as const
-            ).map(([k, l, v, cor]) => (
-              <button key={k} className="ck-tile" onClick={() => verFrota(k)}>
-                <small>
-                  <i className="ck-d" style={{ background: cor }} />
-                  {l}
-                </small>
-                <b className="ck-num">{n1(v, 0)}</b>
-              </button>
-            ))}
+          <div className="kps">
+            <Kpi
+              icon={CircleParking}
+              cor="navy"
+              rotulo="Parados"
+              valor={n1(f?.stopped, 0)}
+              onClick={() => verFrota("stopped")}
+            />
+            <Kpi
+              icon={Wrench}
+              cor="gold"
+              rotulo="Em manutenção"
+              valor={n1(f?.maintenance, 0)}
+              onClick={() => verFrota("maintenance")}
+            />
+            <Kpi
+              icon={WifiOff}
+              cor="coral"
+              rotulo="Sem sinal"
+              valor={n1(f?.no_signal, 0)}
+              onClick={() => verFrota("no_signal")}
+            />
+            <Kpi
+              icon={Gauge}
+              cor="sky"
+              rotulo="Excessos de velocidade hoje"
+              valor={valor(ev, n1(ev.data?.overspeed, 0))}
+              onClick={verAlertas}
+            />
           </div>
         </Estado>
+      </div>
+      <div className="ck-col">
         {ev.isError && !ev.data && (
           <p className="ck-note">Eventos de hoje não carregados: {ev.error.message}</p>
         )}
@@ -223,34 +253,20 @@ function Inicio({ g, abrir, user, verAlertas }: Tela & { user: User; verAlertas:
             <span className="ck-crit-sp ck-num">{n1(ev.data?.critical, 0)}</span>
           </button>
         )}
-      </div>
-      <div className="ck-col">
-        <div className="ck-sec">
-          <span>INDICADORES</span>
-          <Link to="/conducao">Condução</Link>
-        </div>
-        <div className="ck-card ck-kp">
-          <div>
-            <small>Consumo médio, 30 dias</small>
-            <Num v={valor(frota, n1(f?.km_per_liter?.value, 2))} u="km/L" />
-          </div>
-          <div>
-            <small>Nota da frota{nota.data ? `, ${nota.data.period_days} dias` : ""}</small>
-            <b className="ck-num">{valor(nota, n1(nota.data?.overall_score))}</b>
-          </div>
-          <div>
-            <small>Tempo em faixa desejável</small>
-            <Num v={valor(faixas, n1(faixas.data?.bands.desirable_pct))} u="%" />
-          </div>
-          <div>
-            <small>Excessos de velocidade hoje</small>
-            <b className="ck-num">{valor(ev, n1(ev.data?.overspeed, 0))}</b>
-          </div>
-        </div>
+        <Link to="/conducao" className="ck-card ck-selma">
+          <span className="ck-vi">
+            <Gauge size={20} />
+          </span>
+          <span>
+            <strong>Condução</strong>
+            <p>Notas dos motoristas e faixas de condução.</p>
+          </span>
+          <ChevronRight size={18} />
+        </Link>
         <Link to="/plano" className="ck-card ck-selma">
           <img src={selma} alt="" />
           <span>
-            <strong>SELMA</strong>
+            <strong>Selma</strong>
             <p>Pergunte sobre os dados da sua operação.</p>
           </span>
           <ChevronRight size={18} />
@@ -358,7 +374,7 @@ function Mapa({ g, abrir }: Tela) {
       {p && (
         <section className="ck-sheet" aria-label="Veículo selecionado">
           <div className="ck-grab" />
-          <div className="ck-sheet-top">
+          <div className="ck-sheet-h">
             <span className="ck-vi">
               {/nibus/i.test(p.categoria ?? "") ? <Bus size={20} /> : <Truck size={20} />}
             </span>

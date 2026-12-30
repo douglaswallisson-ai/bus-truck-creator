@@ -5,8 +5,8 @@ import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { casaDe, getUser, login, type User } from "@/lib/auth";
 import { entrar, esqueciSenha } from "@/lib/api/sessao";
 import { LOJA } from "@/lib/loja";
-import logo from "@/assets/ss-logo-oficial.png";
-import estrada from "@/assets/app/estrada.webp";
+import { Marca } from "@/components/marca";
+import entrada from "@/assets/app/entrada.webp";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -85,12 +85,21 @@ function LoginPage() {
   return (
     <div className="cockpit en" data-mode="light">
       <div className="en-foto">
-        <img src={estrada} alt="Caminhão e ônibus da SS Telemática na estrada" />
+        <img src={entrada} alt="" />
+        <div>
+          <p className="ck-brand">
+            <Marca size={40} />
+          </p>
+          <p className="en-frase">
+            Não entregamos dados.
+            <br />
+            <em>Entregamos decisão.</em>
+          </p>
+        </div>
       </div>
       <main className="en-folha">
         <form className="en-form" onSubmit={(e) => void enviar(e)}>
-          <img className="en-logo" src={logo} alt="SS Telemática" width={366} height={113} />
-          <h1>Entre na sua conta</h1>
+          <h1>Acesse sua operação</h1>
           <label className="en-campo">
             <span>{LOJA ? "Usuário ou e-mail" : "CPF, usuário ou e-mail"}</span>
             <span className="en-in">

@@ -6,6 +6,7 @@ import {
   Bus,
   CalendarClock,
   Check,
+  CircleParking,
   ChevronsUpDown,
   ChevronLeft,
   ChevronRight,
@@ -29,6 +30,7 @@ import {
   TriangleAlert,
   Truck,
   Users,
+  WifiOff,
   Wrench,
   X,
 } from "lucide-react";
@@ -39,6 +41,7 @@ import { GestorShell, Panel, Portal, semi, toolGroups } from "@/components/gesto
 import { SelmaChat } from "@/components/selma-chat";
 import { FERRAMENTAS } from "@/components/tools-data";
 import { Beta, BETA_TOOLS } from "@/components/beta";
+import { Abertura, Kpi } from "@/components/partes";
 import { LiveMap } from "@/components/live-map";
 import { POSICOES } from "@/lib/posicoes";
 import { CLIENTS, clientById, monogram, total, type Client } from "@/lib/clients";
@@ -81,9 +84,9 @@ type Alert = {
 };
 
 const ST: Record<St, { l: string; c: string }> = {
-  mov: { l: "Em movimento", c: "var(--ck-green)" },
-  stop: { l: "Parado", c: "var(--ck-cyan)" },
-  off: { l: "Offline", c: "var(--ck-mut)" },
+  mov: { l: "Em movimento", c: "var(--st-mov)" },
+  stop: { l: "Parado", c: "var(--st-des)" },
+  off: { l: "Offline", c: "var(--st-sem)" },
   maint: { l: "Manutenção", c: "var(--ck-maint)" },
 };
 const baseVehicles: Omit<Vehicle, "at" | "loc" | "trail">[] = [
@@ -505,68 +508,40 @@ function Demonstracao({ view }: { view: string }) {
   const home = (
     <div className="ck-cols">
       <div className="ck-col">
-        <div className="ck-greet">
-          <span>
-            {saudacao()}, <b>{userName.split(" ")[0]}</b> · {client.name}
-          </span>
-          <span className="ck-live">
-            <i />
-            ao vivo
-          </span>
+        <Abertura
+          ola={
+            <>
+              {saudacao()}, {userName.split(" ")[0]} · {client.name}
+            </>
+          }
+        >
+          <b>{client.mov + client.stop}</b> de {total(client)} veículos em operação.
+        </Abertura>
+        <div className="kps tres">
+          <Kpi
+            icon={Truck}
+            cor="leaf"
+            rotulo="Movimento"
+            valor={String(COUNT.mov)}
+            onClick={() => goFleet("mov")}
+          />
+          <Kpi
+            icon={CircleParking}
+            cor="navy"
+            rotulo="Parados"
+            valor={String(COUNT.stop)}
+            onClick={() => goFleet("stop")}
+          />
+          <Kpi
+            icon={WifiOff}
+            cor="coral"
+            rotulo="Offline"
+            valor={String(COUNT.off)}
+            onClick={() => goFleet("off")}
+          />
         </div>
-        <div className="ck-gauge">
-          <svg viewBox="0 0 300 165" aria-hidden="true">
-            <defs>
-              <linearGradient id="ck-g" x1="0" x2="1">
-                <stop offset="0" stopColor="#7FBF50" />
-                <stop offset="1" stopColor="#32A9D9" />
-              </linearGradient>
-            </defs>
-            <path
-              d={semi(150, 150, 112, 1)}
-              fill="none"
-              stroke="var(--ck-card2)"
-              strokeWidth="16"
-              strokeLinecap="round"
-            />
-            <path
-              d={semi(150, 150, 112, (client.mov + client.stop) / total(client))}
-              fill="none"
-              stroke="url(#ck-g)"
-              strokeWidth="16"
-              strokeLinecap="round"
-            />
-            <g stroke="var(--ck-tick)" strokeWidth="2">
-              {[0, 0.25, 0.5, 0.75, 1].map((f) => {
-                const a = Math.PI * (1 - f);
-                return (
-                  <line
-                    key={f}
-                    x1={150 + 128 * Math.cos(a)}
-                    y1={150 - 128 * Math.sin(a)}
-                    x2={150 + 136 * Math.cos(a)}
-                    y2={150 - 136 * Math.sin(a)}
-                  />
-                );
-              })}
-            </g>
-          </svg>
-          <div className="ck-gc">
-            <b className="ck-num">{client.mov + client.stop}</b>
-            <small>de {total(client)} veículos em operação</small>
-          </div>
-        </div>
-        <div className="ck-tiles">
-          {(["mov", "stop", "off"] as St[]).map((k) => (
-            <button key={k} className="ck-tile" onClick={() => goFleet(k)}>
-              <small>
-                <i className="ck-d" style={{ background: ST[k].c }} />
-                {k === "mov" ? "Movimento" : k === "stop" ? "Parados" : "Offline"}
-              </small>
-              <b className="ck-num">{COUNT[k]}</b>
-            </button>
-          ))}
-        </div>
+      </div>
+      <div className="ck-col">
         {hot && (
           <button className="ck-crit" onClick={() => setAlertsOpen(true)}>
             <span className="ck-crit-ic">
@@ -583,8 +558,6 @@ function Demonstracao({ view }: { view: string }) {
             </span>
           </button>
         )}
-      </div>
-      <div className="ck-col">
         <div className="ck-sec">
           <span>INDICADORES · 7 DIAS</span>
           <Link to="/conducao">Condução</Link>
@@ -601,7 +574,7 @@ function Demonstracao({ view }: { view: string }) {
               preserveAspectRatio="none"
               aria-hidden="true"
             >
-              <polygon points={`0,36 ${pts.join(" ")} 150,36`} fill="#32A9D9" opacity=".16" />
+              <polygon points={`0,36 ${pts.join(" ")} 150,36`} fill="#2651A6" opacity=".12" />
               <polyline
                 points={pts.join(" ")}
                 fill="none"
@@ -644,7 +617,7 @@ function Demonstracao({ view }: { view: string }) {
         <Link to="/plano" className="ck-card ck-selma">
           <img src={selma} alt="" />
           <span>
-            <strong>SELMA · AI OPS ADVISER</strong>
+            <strong>Selma · AI Ops Adviser</strong>
             <p>
               Achei <b>3 oportunidades</b> para economizar até <b>12% de diesel</b> nesta semana.
             </p>
@@ -799,7 +772,7 @@ function Demonstracao({ view }: { view: string }) {
             <span className="ck-wn">meta 75% na verde</span>
           </div>
           <div className="ck-bands">
-            <span style={{ flex: per.g, background: "var(--ck-green)" }} />
+            <span style={{ flex: per.g, background: "var(--st-mov)" }} />
             <span style={{ flex: per.y, background: "var(--ck-warn)" }} />
             <span style={{ flex: 100 - per.g - per.y, background: "var(--ck-crit)" }} />
           </div>
@@ -1242,7 +1215,7 @@ function Demonstracao({ view }: { view: string }) {
                         y={cy + (R + 30) * s + 4}
                         textAnchor="middle"
                         fontSize="10"
-                        fontFamily="Barlow Semi Condensed, system-ui"
+                        fontFamily="Inter, system-ui"
                         fill="var(--ck-mut)"
                       >
                         {k}
@@ -1319,7 +1292,7 @@ function Demonstracao({ view }: { view: string }) {
               </span>
             </div>
             <div className="ck-bands">
-              <span style={{ flex: v.green, background: "var(--ck-green)" }} />
+              <span style={{ flex: v.green, background: "var(--st-mov)" }} />
               <span style={{ flex: v.yellow, background: "var(--ck-warn)" }} />
               <span style={{ flex: v.red, background: "var(--ck-crit)" }} />
             </div>
