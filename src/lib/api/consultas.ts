@@ -89,6 +89,58 @@ export const motoristas = (g: string, dias: number) =>
     getNextPageParam: (u) => (u.has_more ? (u.next_cursor ?? undefined) : undefined),
     staleTime: 5 * MIN,
   });
+export const motorista = (g: string, id: number) =>
+  queryOptions({
+    queryKey: ["motorista", g, id],
+    queryFn: ({ signal }) =>
+      api(`drivers/${id}`, s.driverSchema, { query: { group_id: g }, signal }),
+    staleTime: 5 * MIN,
+  });
+export const desempenhoMotorista = (g: string, id: number, dias: number) =>
+  queryOptions({
+    queryKey: ["motorista-desempenho", g, id, dias],
+    queryFn: ({ signal }) =>
+      api(`driver-performance/${id}`, s.driverPerformanceSchema, {
+        query: { group_id: g, period_days: dias },
+        signal,
+      }),
+    staleTime: 5 * MIN,
+  });
+/** Eventos de hoje de um motorista: só os mais recentes. */
+export const eventosMotorista = (g: string, id: number) =>
+  queryOptions({
+    queryKey: ["eventos-motorista", g, id, hoje()],
+    queryFn: ({ signal }) =>
+      api("safety-events", s.eventsSchema, {
+        query: { group_id: g, date: hoje(), driver_id: id, limit: 25 },
+        signal,
+      }),
+    staleTime: MIN,
+  });
+export const jornadas = (g: string, date: string) =>
+  queryOptions({
+    queryKey: ["jornadas", g, date],
+    queryFn: ({ signal }) =>
+      api("driver-journeys", s.jornadasSchema, { query: { group_id: g, date }, signal }),
+    staleTime: 5 * MIN,
+  });
+export const escala = (g: string, date: string) =>
+  queryOptions({
+    queryKey: ["escala", g, date],
+    queryFn: ({ signal }) =>
+      api("driver-schedules", s.escalaSchema, { query: { group_id: g, date }, signal }),
+    staleTime: 5 * MIN,
+  });
+export const espelho = (g: string, id: number, start: string, end: string) =>
+  queryOptions({
+    queryKey: ["espelho", g, id, start, end],
+    queryFn: ({ signal }) =>
+      api("driver-timesheets", s.espelhoSchema, {
+        query: { group_id: g, driver_id: id, start, end },
+        signal,
+      }),
+    staleTime: 5 * MIN,
+  });
 export const resumoEventos = (g: string) =>
   queryOptions({
     queryKey: ["eventos-resumo", g, hoje()],

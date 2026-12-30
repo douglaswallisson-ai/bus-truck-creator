@@ -122,6 +122,111 @@ export const rankingSchema = z.object({
   has_more: z.boolean(),
 });
 
+/* Ficha do motorista. CPF, e-mail e número da CNH vêm na resposta e são descartados aqui. */
+export const driverSchema = z.object({
+  name: txt,
+  function_name: txt,
+  subgroup: z.object({ name: txt }).nullish(),
+  subgroup_label: txt,
+  matricula: txt,
+  phone: txt,
+  admission: txt,
+  cnh_category: txt,
+  cnh_validate: txt,
+  cnh_status: txt,
+  aso_validate: txt,
+  aso_expired: z.boolean().nullish(),
+});
+export const driverPerformanceSchema = z.object({
+  score: z.object({ value: num, rank: num, ranking_total: num }),
+  indicators: z.array(
+    z.object({ id: z.string(), label: z.string(), value_pct: num, tone: z.string() }),
+  ),
+  stats: z.object({ km: num, hours: num, km_per_liter: num }),
+  events_per_hour: z.object({
+    harsh_braking: num,
+    harsh_acceleration: num,
+    overspeed: num,
+    clutch: num,
+  }),
+  bands,
+});
+
+/* Jornada, escala e espelho de ponto: minutos e situação já apurados pelo core. */
+const situacao = z.object({ label: z.string(), tone: z.string() });
+const justificativa = z.object({ reason_label: z.string(), details: txt }).nullish();
+export const jornadasSchema = z.object({
+  rules: z.object({ operation_label: z.string(), text: z.string() }),
+  method_note: z.string(),
+  summary: z.object({
+    drivers_with_journey: num,
+    with_infraction: num,
+    overtime_minutes: num,
+    to_review: num,
+    trips_without_driver: num,
+  }),
+  infraction_counts: z.array(z.object({ rule: z.string(), label: z.string(), count: z.number() })),
+  items: z.array(
+    z.object({
+      journey_id: z.string(),
+      driver: z.object({ id: num, name: txt }),
+      vehicles: z.array(vehicleRef),
+      source: txt,
+      start: z.string(),
+      end: z.string(),
+      journey_minutes: num,
+      driving_minutes: num,
+      overtime_minutes: num,
+      night_minutes: num,
+      longest_continuous_driving_minutes: num,
+      interjourney_minutes: num,
+      pauses: z.array(z.object({ start: z.string(), end: z.string(), minutes: z.number() })),
+      infractions: z.array(z.object({ rule: z.string(), title: z.string(), detail: z.string() })),
+      to_review: z.boolean(),
+      status: situacao,
+      schedule: z.object({ label: z.string(), planned: txt }).nullish(),
+      justification: justificativa,
+    }),
+  ),
+});
+export type JornadaItem = z.infer<typeof jornadasSchema>["items"][number];
+export const escalaSchema = z.object({
+  summary: z.array(z.object({ label: z.string(), count: z.number() })),
+  items: z.array(
+    z.object({
+      driver: z.object({ id: z.number(), name: txt }),
+      planned_start: z.string(),
+      planned_end: z.string(),
+      line: txt,
+      actual_start: txt,
+      actual_end: txt,
+      status: situacao,
+      justified: z.boolean(),
+    }),
+  ),
+});
+export const espelhoSchema = z.object({
+  summary: z.object({
+    days_worked: num,
+    journey_minutes: num,
+    overtime_minutes: num,
+    night_minutes: num,
+    infractions: num,
+    absences: num,
+  }),
+  days: z.array(
+    z.object({
+      date: z.string(),
+      entry: txt,
+      exit: txt,
+      journey_minutes: num,
+      overtime_minutes: num,
+      status: situacao.nullish(),
+      justification: justificativa,
+    }),
+  ),
+});
+
 export const eventsSummarySchema = z.object({
   critical: num,
   overspeed: num,

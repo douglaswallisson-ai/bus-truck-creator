@@ -26,11 +26,12 @@ import {
 import selma from "@/assets/selma-portrait.png";
 import type { User } from "@/lib/auth";
 import * as c from "@/lib/api/consultas";
-import { hora, n1, nomeVeiculo, tom } from "@/lib/api/formato";
+import { data, hora, n1, nomeVeiculo, tom } from "@/lib/api/formato";
 import { sair } from "@/lib/api/sessao";
 import type { Bands, FleetVehicle, Position, SafetyEvent, VehicleRef } from "@/lib/api/schemas";
 import { LiveMap } from "@/components/live-map";
 import { Ferramentas, Plano } from "@/components/ferramentas-real";
+import { Espelho } from "@/components/jornada-real";
 import { Abertura, Estado, Kpi, Mais, Num } from "@/components/partes";
 import { SelmaReal } from "@/components/selma-real";
 import { GestorShell, Panel, Portal, semi } from "@/components/gestor-shell";
@@ -469,7 +470,19 @@ function Frota({ g, abrir }: Tela) {
   );
 }
 
-function Conducao({ g }: { g: string }) {
+function Dias({ dias, trocar }: { dias: number; trocar: (d: number) => void }) {
+  return (
+    <div className="ck-chips" role="group" aria-label="Período">
+      {[7, 30, 90].map((d) => (
+        <button key={d} className="ck-chip" aria-pressed={dias === d} onClick={() => trocar(d)}>
+          {d} dias
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Conducao({ g, abrirMotorista }: { g: string; abrirMotorista: (id: number) => void }) {
   const [dias, setDias] = useState(30);
   const q = useInfiniteQuery(c.motoristas(g, dias));
   const faixas = useQuery(c.faixasFrota(g));
@@ -477,18 +490,7 @@ function Conducao({ g }: { g: string }) {
   return (
     <div className="ck-cols">
       <div className="ck-col">
-        <div className="ck-chips" role="group" aria-label="Período">
-          {[7, 30, 90].map((d) => (
-            <button
-              key={d}
-              className="ck-chip"
-              aria-pressed={dias === d}
-              onClick={() => setDias(d)}
-            >
-              {d} dias
-            </button>
-          ))}
-        </div>
+        <Dias dias={dias} trocar={setDias} />
         <Estado q={q as UseQueryResult<unknown>}>
           <Medidor
             pct={r?.average_score}
@@ -529,14 +531,18 @@ function Conducao({ g }: { g: string }) {
             {q.data?.pages
               .flatMap((p) => p.items)
               .map((m) => (
-                <div key={m.driver_id} className="ck-rank">
+                <button
+                  key={m.driver_id}
+                  className="ck-rank"
+                  onClick={() => abrirMotorista(m.driver_id)}
+                >
                   <span className="ck-pos ck-num">{m.rank ?? "—"}</span>
                   <span>
                     <strong>{m.name || `Motorista ${m.driver_id}`}</strong>
                     {m.green_pct != null && <small>{n1(m.green_pct)}% na faixa verde</small>}
                   </span>
                   <b className="ck-score ck-num">{n1(m.score)}</b>
-                </div>
+                </button>
               ))}
             {q.data?.pages[0]?.items.length === 0 && (
               <p className="ck-empty">Nenhum motorista com viagem no período.</p>
@@ -640,6 +646,143 @@ function PainelVeiculo({
       <button className="ck-btn ghost" onClick={mapa}>
         <MapIcon size={16} /> Ver no mapa
       </button>
+    </Panel>
+  );
+}
+
+const CNH: Record<string, [string, string]> = {
+  expired: ["CNH vencida", "bad"],
+  expiring: ["CNH vencendo", "warn"],
+};
+
+/** Ficha do motorista: cadastro, desempenho e o que aconteceu hoje. Cada bloco falha sozinho. */
+function PainelMotorista({ g, id, fechar }: { g: string; id: number; fechar: () => void }) {
+  const [dias, setDias] = useState(30);
+  const [verEspelho, setVerEspelho] = useState(false);
+  const ficha = useQuery(c.motorista(g, id));
+  const q = useQuery(c.desempenhoMotorista(g, id, dias));
+  const hoje = useQuery(c.eventosMotorista(g, id));
+  const m = ficha.data;
+  const d = q.data;
+  const cnh = CNH[m?.cnh_status ?? ""];
+  const cadastro: [string, string | null | undefined][] = m
+    ? [
+        ["Matrícula", m.matricula],
+        ["Telefone", m.phone],
+        ["Admissão", m.admission && data(m.admission)],
+        [
+          "CNH",
+          [m.cnh_category, m.cnh_validate && `válida até ${data(m.cnh_validate)}`]
+            .filter(Boolean)
+            .join(" · "),
+        ],
+        [
+          "Exame médico (ASO)",
+          m.aso_validate &&
+            `${m.aso_expired ? "vencido em" : "válido até"} ${data(m.aso_validate)}`,
+        ],
+      ]
+    : [];
+  return (
+    <Panel
+      title={m?.name?.trim() || "Motorista"}
+      sub={[m?.function_name, m?.subgroup?.name ?? m?.subgroup_label].filter(Boolean).join(" · ")}
+      onClose={fechar}
+    >
+      <Dias dias={dias} trocar={setDias} />
+      <Estado q={q}>
+        {d && (
+          <>
+            {d.score.value == null && (
+              <p className="ck-note">Sem nota: nenhuma viagem identificada dele no período.</p>
+            )}
+            <div className="ck-tiles">
+              <div className="ck-tile">
+                <small>Nota</small>
+                <b className="ck-num">{n1(d.score.value)}</b>
+              </div>
+              <div className="ck-tile">
+                <small>Posição</small>
+                <b className="ck-num">{d.score.rank == null ? "—" : `${n1(d.score.rank, 0)}º`}</b>
+                {d.score.rank != null && <small>de {n1(d.score.ranking_total, 0)}</small>}
+              </div>
+              <div className="ck-tile">
+                <small>km/L</small>
+                <b className="ck-num">{n1(d.stats.km_per_liter, 2)}</b>
+              </div>
+            </div>
+            <div className="ck-card ck-kp">
+              <div>
+                <small>Distância</small>
+                <Num v={n1(d.stats.km, 0)} u="km" />
+              </div>
+              <div>
+                <small>Tempo dirigindo</small>
+                <Num v={n1(d.stats.hours, 0)} u="h" />
+              </div>
+              <div>
+                <small>Freadas bruscas por hora</small>
+                <Num v={n1(d.events_per_hour.harsh_braking, 2)} />
+              </div>
+              <div>
+                <small>Acelerações bruscas por hora</small>
+                <Num v={n1(d.events_per_hour.harsh_acceleration, 2)} />
+              </div>
+              <div>
+                <small>Excessos de velocidade por hora</small>
+                <Num v={n1(d.events_per_hour.overspeed, 2)} />
+              </div>
+              <div>
+                <small>Uso de embreagem por hora</small>
+                <Num v={n1(d.events_per_hour.clutch, 2)} />
+              </div>
+            </div>
+            <Faixas b={d.bands} titulo="Faixas de condução" />
+          </>
+        )}
+      </Estado>
+      <div className="ck-sec">
+        <span>EVENTOS DE HOJE</span>
+        {hoje.data && <span>{n1(hoje.data.total, 0)}</span>}
+      </div>
+      <Estado q={hoje}>
+        {hoje.data?.items.length === 0 ? (
+          <p className="ck-empty">Nenhum evento hoje.</p>
+        ) : (
+          <div className="ck-card ck-pad">
+            {hoje.data?.items.slice(0, 10).map((e) => (
+              <div key={e.id} className="ck-tl">
+                <time>{hora(e.occurred_at)}</time>
+                <i />
+                <span>
+                  {e.title} · {nomeVeiculo(e.vehicle)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Estado>
+      <div className="ck-sec">
+        <span>CADASTRO</span>
+        {cnh && <span style={{ color: tom(cnh[1]) }}>{cnh[0]}</span>}
+      </div>
+      <Estado q={ficha}>
+        <div className="ck-card ck-pad">
+          {cadastro.map(([rotulo, v]) => (
+            <div key={rotulo} className="ck-row">
+              <span>{rotulo}</span>
+              <span>{v || "—"}</span>
+            </div>
+          ))}
+        </div>
+      </Estado>
+      {verEspelho ? (
+        <Espelho g={g} id={id} />
+      ) : (
+        <button className="ck-btn ghost" onClick={() => setVerEspelho(true)}>
+          Ver espelho de ponto
+        </button>
+      )}
     </Panel>
   );
 }
@@ -797,6 +940,7 @@ export function GestorReal({ view, user }: { view: string; user: User }) {
   const qc = useQueryClient();
   const g = user.client!;
   const [veiculo, setVeiculo] = useState<number | null>(null);
+  const [motorista, setMotorista] = useState<number | null>(null);
   const [alertas, setAlertas] = useState<"todos" | "criticos" | null>(null);
   const [mapaN, setMapaN] = useState(0);
   const [chat, setChat] = useState(false);
@@ -831,7 +975,12 @@ export function GestorReal({ view, user }: { view: string; user: User }) {
       sub: "Consumo dos últimos 30 dias",
       key: "fleet",
     },
-    Condução: { node: <Conducao g={g} />, title: "Condução", sub: "Até ontem", key: "driving" },
+    Condução: {
+      node: <Conducao g={g} abrirMotorista={setMotorista} />,
+      title: "Condução",
+      sub: "Até ontem",
+      key: "driving",
+    },
     "Plano de ação": {
       node: <Plano key={g} g={g} conversar={conversar} />,
       title: "Selma",
@@ -843,6 +992,7 @@ export function GestorReal({ view, user }: { view: string; user: User }) {
         <Ferramentas
           key={g}
           {...tela}
+          abrirMotorista={setMotorista}
           conversar={conversar}
           verAlertas={() => setAlertas("todos")}
         />
@@ -886,6 +1036,9 @@ export function GestorReal({ view, user }: { view: string; user: User }) {
               void navigate({ to: "/mapa" });
             }}
           />
+        )}
+        {motorista !== null && (
+          <PainelMotorista g={g} id={motorista} fechar={() => setMotorista(null)} />
         )}
         {alertas && (
           <PainelAlertas

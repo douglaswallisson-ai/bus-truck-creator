@@ -19,6 +19,8 @@ export type Linha = {
   tag?: Etiqueta | null | false | undefined;
   /** Abre o painel deste veículo. */
   veiculo?: number | null;
+  /** Abre a ficha deste motorista. */
+  motorista?: number | null;
 };
 export type Pagina = {
   linhas: Linha[];
@@ -69,7 +71,6 @@ const reais = (v: number | null | undefined) =>
         ...(Math.abs(v) >= 100_000 ? { maximumFractionDigits: 0 } : {}),
       });
 const conta = (n: number, um: string, varios: string) => `${n1(n, 0)} ${n === 1 ? um : varios}`;
-const horas = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
 
 type Definicao<S extends z.ZodTypeAny> = {
   slug: string;
@@ -156,6 +157,7 @@ const motoristas = ferramenta({
   linhas: (d) =>
     d.data.map((m) => ({
       id: m.id,
+      motorista: m.id,
       t: m.name || `Motorista ${m.id}`,
       s: junta(m.function_name, m.subgroup_label),
       tag:
@@ -163,48 +165,6 @@ const motoristas = ferramenta({
           ? { label: "CNH vencida", tone: "bad" }
           : m.cnh_status === "expiring" && { label: "CNH vencendo", tone: "warn" },
     })),
-});
-const jornada = ferramenta({
-  slug: "pessoas.jornada-escala-ponto",
-  sub: "Jornadas de ontem",
-  caminho: "driver-journeys",
-  query: () => ({ date: dia(-1) }),
-  schema: z.object({
-    rules: z.object({ text: z.string() }),
-    summary: z.object({
-      drivers_with_journey: num,
-      with_infraction: num,
-      overtime_minutes: num,
-      to_review: num,
-    }),
-    items: z.array(
-      z.object({
-        journey_id: z.union([z.string(), z.number()]),
-        driver: z.object({ id: num, name: txt }),
-        start: txt,
-        end: txt,
-        journey_minutes: z.number(),
-        driving_minutes: z.number(),
-        status: tagS,
-      }),
-    ),
-  }),
-  kpis: (d) => [
-    ["Motoristas com jornada", n1(d.summary.drivers_with_journey, 0)],
-    ["Com infração", n1(d.summary.with_infraction, 0)],
-    ["Horas extras", d.summary.overtime_minutes == null ? "—" : horas(d.summary.overtime_minutes)],
-    ["A conferir", n1(d.summary.to_review, 0)],
-  ],
-  nota: (d) => d.rules.text,
-  linhas: (d) =>
-    d.items.map((j) => ({
-      id: j.journey_id,
-      t: j.driver.name || "Motorista sem nome",
-      s: `${hora(j.start)} a ${hora(j.end)} · dirigindo ${horas(j.driving_minutes)}`,
-      v: horas(j.journey_minutes),
-      tag: j.status,
-    })),
-  vazio: "Nenhuma jornada apurada ontem.",
 });
 const premiacao = ferramenta({
   slug: "pessoas.premiacao",
@@ -240,6 +200,7 @@ const premiacao = ferramenta({
   linhas: (d) =>
     d.items.map((m) => ({
       id: m.driver_id,
+      motorista: m.driver_id,
       t: junta(m.rank != null && `${m.rank}º`, m.name || `Motorista ${m.driver_id}`),
       s: `Nota ${n1(m.score)} · ${n1(m.km, 0)} km`,
       v: n1(m.balance, 2),
@@ -1243,7 +1204,6 @@ const ajuda = ferramenta({
 /** "Grupo/Ferramenta" do menu Mais. O que não está aqui (nem nos atalhos da tela) segue Beta. */
 export const FERRAMENTAS_API: Record<string, Ferramenta> = {
   "Pessoas/Motoristas": motoristas,
-  "Pessoas/Jornada, escala e ponto": jornada,
   "Pessoas/Premiação": premiacao,
   "Pessoas/Metas e pesos da premiação": metas,
   "Frota/Benchmark com o mercado": benchmark,

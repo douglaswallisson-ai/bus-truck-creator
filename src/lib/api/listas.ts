@@ -7,6 +7,8 @@ export const LISTAS = new Set([
   "safety-events",
   "drivers",
   "driver-journeys",
+  "driver-schedules",
+  "driver-timesheets",
   "driver-rewards",
   "driver-score-config",
   "users",

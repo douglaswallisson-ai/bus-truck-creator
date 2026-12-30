@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronLeft, MessageSquare, Search, Truck } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageSquare, Search, Truck } from "lucide-react";
 import selma from "@/assets/selma-portrait.png";
 import * as c from "@/lib/api/consultas";
 import {
@@ -16,6 +16,7 @@ import { Beta } from "@/components/beta";
 import { LOJA } from "@/lib/loja";
 import { toolGroups } from "@/components/gestor-shell";
 import { Estado, Mais, Num } from "@/components/partes";
+import { Jornada } from "@/components/jornada-real";
 import { Relatorios } from "@/components/relatorios-real";
 
 /* Ferramentas do "Mais": uma tela só, desenhada pela definição de cada uma. */
@@ -43,7 +44,9 @@ function Tag({ t }: { t: Etiqueta }) {
   );
 }
 
-function Item({ l, abrir }: { l: Linha; abrir: (id: number) => void }) {
+type Abrir = { abrir: (id: number) => void; abrirMotorista: (id: number) => void };
+
+function Item({ l, abrir, abrirMotorista }: { l: Linha } & Abrir) {
   const corpo = (
     <>
       <span className="ck-st" style={{ background: l.tag ? tom(l.tag.tone) : "var(--ck-line)" }} />
@@ -60,10 +63,17 @@ function Item({ l, abrir }: { l: Linha; abrir: (id: number) => void }) {
       )}
     </>
   );
-  const id = l.veiculo;
-  return id != null ? (
-    <button className="ck-v gr-lin" onClick={() => abrir(id)}>
+  const { veiculo, motorista } = l;
+  const tocar =
+    veiculo != null
+      ? () => abrir(veiculo)
+      : motorista != null
+        ? () => abrirMotorista(motorista)
+        : null;
+  return tocar ? (
+    <button className="ck-v gr-lin" onClick={tocar}>
       {corpo}
+      <ChevronRight size={16} color="var(--ck-mut)" />
     </button>
   ) : (
     <div className="ck-v gr-lin">{corpo}</div>
@@ -75,14 +85,13 @@ function TelaFerramenta({
   nome,
   titulo,
   f,
-  abrir,
+  ...aoTocar
 }: {
   g: string;
   nome: string;
   titulo: string;
   f: Ferramenta;
-  abrir: (id: number) => void;
-}) {
+} & Abrir) {
   const [busca, setBusca] = useState("");
   const [ate, setAte] = useState(PASSO);
   const [unidade, setUnidade] = useState<number | null>(null);
@@ -147,7 +156,7 @@ function TelaFerramenta({
         )}
         <div className="ck-vlist">
           {visiveis.map((l, i) => (
-            <Item key={`${l.id}-${i}`} l={l} abrir={abrir} />
+            <Item key={`${l.id}-${i}`} l={l} {...aoTocar} />
           ))}
         </div>
         {visiveis.length === 0 && (
@@ -172,6 +181,7 @@ const ABAS = {
   "IA Ops Advisor/Diagnóstico estratégico": "/plano",
   "IA Ops Advisor/Plano de ação": "/plano",
 } as const;
+const JORNADA = "Pessoas/Jornada, escala e ponto";
 const PAINEIS = ["Segurança/Eventos", "Suporte/Selma"];
 const SLUG: Record<string, string> = {
   "Frota/Veículos": "frota.veiculos",
@@ -180,19 +190,20 @@ const SLUG: Record<string, string> = {
   "IA Ops Advisor/Diagnóstico estratégico": "ia-ops-advisor",
   "IA Ops Advisor/Plano de ação": "ia-ops-advisor",
   "Segurança/Eventos": "seguranca.eventos",
+  [JORNADA]: "pessoas.jornada-escala-ponto",
 };
 
 export function Ferramentas({
   g,
   abrir,
+  abrirMotorista,
   conversar,
   verAlertas,
 }: {
   g: string;
-  abrir: (id: number) => void;
   conversar: () => void;
   verAlertas: () => void;
-}) {
+} & Abrir) {
   const [grupo, setGrupo] = useState<string | null>(null);
   const [item, setItem] = useState<string | null>(null);
   const menu = useQuery(c.menu());
@@ -200,6 +211,7 @@ export function Ferramentas({
     nome in FERRAMENTAS_API ||
     nome in ABAS ||
     PAINEIS.includes(nome) ||
+    nome === JORNADA ||
     nome.startsWith("Relatórios/");
   /** Fora do menu do usuário no core, a ferramenta não aparece aqui também (Beta aparece para todos). */
   const liberada = (nome: string) => {
@@ -252,8 +264,18 @@ export function Ferramentas({
           <ChevronLeft size={14} /> {item ? sel.name : "Todas as ferramentas"}
         </button>
       </div>
-      {f ? (
-        <TelaFerramenta key={nome} g={g} nome={nome} titulo={item!} f={f} abrir={abrir} />
+      {nome === JORNADA ? (
+        <Jornada g={g} abrirMotorista={abrirMotorista} />
+      ) : f ? (
+        <TelaFerramenta
+          key={nome}
+          g={g}
+          nome={nome}
+          titulo={item!}
+          f={f}
+          abrir={abrir}
+          abrirMotorista={abrirMotorista}
+        />
       ) : item ? (
         <div className="ck-card ck-pad">
           <h2>

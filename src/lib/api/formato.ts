@@ -12,6 +12,8 @@ export function dia(delta = 0) {
 }
 export const n1 = (v: number | null | undefined, casas = 1) =>
   v == null ? "—" : v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
+export const horas = (min: number) =>
+  `${Math.floor(min / 60)}h${String(Math.round(min % 60)).padStart(2, "0")}`;
 /** Para procurar sem ligar para acento e maiúscula. */
 export const simples = (t: string) =>
   t
@@ -27,6 +29,9 @@ export const hora = (iso?: string | null) =>
     : iso.slice(0, 10) === dia()
       ? iso.slice(11, 16)
       : `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`;
+/** Data do core (AAAA-MM-DD) como se lê aqui: 03/05/2027. */
+export const data = (iso?: string | null) =>
+  iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—";
 const TOM: Record<string, string> = {
   good: "var(--st-mov)",
   info: "var(--ck-cyan)",

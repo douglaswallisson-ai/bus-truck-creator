@@ -780,3 +780,8 @@ a.ck-today,a.ck-day{color:inherit}
   .rt>.ck-panel-h{grid-column:1/-1}
   .rt-folha{height:auto;border-top:0;border-left:1px solid var(--ck-line)}
 }
+/* Jornada: barra do dia, com as pausas em claro */
+.jr-barra{position:relative;height:14px;border-radius:var(--ck-r);background:var(--ck-nav);overflow:hidden;margin-bottom:6px}
+.jr-barra i{position:absolute;top:0;bottom:0;background:var(--ck-line)}
+.ck-pad>.ck-row+.ck-row{margin-top:9px}
+.ck-pad>.ck-row>span:last-child:not(:first-child){text-align:right}

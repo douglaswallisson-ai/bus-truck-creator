@@ -35,6 +35,7 @@ Stack: TanStack Start + React 19 + Vite + Tailwind v4 + shadcn/ui + lucide-react
   - `src/lib/api/`: chamadas, contratos Zod e sessão. O cliente (`group_id`) vai em toda chamada e chave de cache.
   - `src/lib/api/ferramentas.ts`: ferramentas do "Mais", uma definição por ferramenta, desenhadas por `src/components/ferramentas-real.tsx`.
   - `src/components/relatorios-real.tsx`: tela única dos relatórios; filtros e colunas vêm da plataforma.
+  - `src/components/jornada-real.tsx`: jornada do dia, escala e espelho de ponto (só leitura). "Ao vivo" e "Fechamento" são exemplos Beta, em `src/lib/jornada-exemplo.ts`.
   - `src/components/gestor-real.tsx`: abas do gestor.
 - Versão das lojas: `src/lib/loja.ts` (`LOJA`, `API`) e `capacitor.config.ts`. Sem demonstração, sem Beta e sem o repasse: o celular fala direto com a plataforma. O que mudar no repasse (barra das listas em `src/lib/api/listas.ts`) vale para os dois.
 - Motorista (só demonstração): `src/components/driver/`, com os dados de exemplo em `data.ts`. Rotas em `src/routes/motorista.*`.
